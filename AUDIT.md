@@ -1,0 +1,63 @@
+# Clean-build security audit
+
+Branch: `clean-build`
+Audit baseline: commit `676d3a7bbb305ea50a234d0dd09a57d6a7021e08`
+Platform target for this cleanup: Windows 10/11 x64.
+
+## Scope and limits
+
+This is an initial static review of the public source tree and selected call paths. It is not a complete security audit: no Windows runtime tracing, packet capture, installer execution, dependency audit, or clean-room build has been performed. No evidence found so far proves credential theft or exfiltration of chat contents. Absence of such evidence is not proof that every build is safe.
+
+## Findings and disposition
+
+| Area | Initial finding | Risk / disposition |
+|---|---|---|
+| DNS / NRPT | `src/dns.rs::take_over_conflicting_rules` actively removes matching namespaces from NRPT rules owned by other software (or deletes the foreign rule when no namespaces remain). | High system-integrity risk. Change to read-only conflict detection; do not modify foreign rules. Skip conflicting namespaces and explain the conflict to the user. |
+| Windows background tasks | `src/background.rs` registers logon-triggered Scheduled Tasks for the DNS forwarder and watchdog; it also has registry Run-key fallback logic. | Persistent system changes. Keep disabled until the user explicitly enables the relevant capability; make install/remove behavior visible and reversible. |
+| Clipboard | `src/gui/main_view.rs` polls clipboard text periodically while FREE activation is active; manual paste also reads clipboard on right-click. | Unnecessary background access. Remove periodic polling/auto-activation; retain explicit user-initiated paste only. |
+| Claude telemetry | `src/telemetry.rs` edits Claude Code/Desktop settings, registry/policy state and local telemetry queues; `src/ops.rs` can invoke it from saved settings. | Out of scope for a Gemini/Antigravity-only Windows client. Remove Claude telemetry integration rather than silently changing another application's state. |
+| HWID / group access | `src/hwid.rs`, `src/group_key.rs`, and `src/group.rs` derive a device code and use it in group proxy authorization. | Remove with group proxy and group-key functionality; do not keep device fingerprinting in the minimal client. |
+| Group / PAID modules | `src/group.rs`, `src/paid*.rs`, `src/group_key.rs`, and related UI contain remote group proxy, paid service routing and licensing flows. | Remove from the intended FREE-only build. Do not bypass third-party service subscriptions or licensing. |
+| Relay / private build inputs | `build.rs` conditionally compiles private relay and exit modules when local files and environment flags are present; credentials and exit data are embedded into the build output. | Do not ship opaque/private routes. Remove relay/exit build hooks and related encrypted-secret machinery from the clean build after dependency mapping. |
+| DNS provider | `src/resolvers.rs` includes DNS-over-HTTPS to `dns.dns-ai.ru` and refreshes endpoint data from the upstream author's GitHub repository. | External DNS provider sees queried hostnames and the client's resolver connection IP. Make provider choice explicit, disclose endpoints, and do not silently depend on the upstream author's endpoint feed. |
+| Updates | `src/update.rs` checks upstream `confeden/Antigravity` releases and `nova.gratis` mirror URLs. | Replace with this project's own release source; require HTTPS, strict host allow-listing, size limits and SHA-256/signature verification. No automatic execution of unverified downloads. |
+| Proxy / TLS | `src/proxy.rs` implements a loopback CONNECT proxy and TLS handling. | Retain only after focused review and tests confirm loopback-only binding, end-to-end TLS passthrough, no root CA installation, and no TLS validation bypass. |
+| Installer / build scripts | Repository contains Windows installer, build and deployment scripts. | Audit separately before running. Do not execute installers or scripts on the host during static review. |
+
+## Initial keep / remove / rewrite map
+
+### Keep, subject to focused review
+- GUI framework and basic settings persistence.
+- A minimal local HTTP CONNECT proxy bound only to loopback.
+- TLS with normal certificate and hostname validation.
+- Explicit DNS configuration limited to rules owned by this application.
+- Logging that stays local and does not include credentials, full URLs with secrets, or request bodies.
+
+### Remove from the minimal Windows client
+- Group proxy, group keys, HWID/device binding.
+- PAID routing, subscription activation and related browser/IDE patching.
+- Claude telemetry management.
+- Automatic clipboard polling and clipboard-based activation detection.
+- Relay/exit private modules and encrypted build-time credentials.
+- Linux/macOS/WSL/TUI code if the product is Windows-only and dependency mapping confirms it can be removed cleanly.
+
+### Rewrite before release
+- DNS conflict handling: read-only detection; never delete or rewrite another application's NRPT rules.
+- Scheduled tasks/watchdog: opt-in, clearly named, least privilege, with a reliable uninstall/rollback path.
+- DNS provider selection and endpoint refresh: transparent, configurable, and not silently tied to the upstream owner's infrastructure.
+- Update mechanism: project-owned releases and verifiable artifacts.
+- Product identity, documentation, installer and license notices.
+
+## Work sequence
+
+1. Map module references and feature dependencies before deleting code.
+2. Remove group/PAID/Claude/clipboard-polling features in small commits.
+3. Replace DNS conflict takeover with read-only conflict detection.
+4. Disable persistence by default and add explicit enable/disable + rollback.
+5. Replace upstream update endpoints and DNS endpoint feed.
+6. Run formatting, unit tests, dependency/license checks and Windows x64 CI.
+7. Test only in a disposable Windows 11 VM; verify DNS, proxy, uninstall and rollback with packet capture and before/after system-state snapshots.
+
+## Release gate
+
+Do not label any build “safe” or “audited” until runtime network behavior, filesystem/registry/task changes, installer behavior, dependency provenance, and update verification have all been tested and documented.
