@@ -76,6 +76,14 @@ This is an initial static review of the public source tree and selected call pat
 - `group_proxy_configured()` and the settings accessor now report no configured Group Proxy key.
 - `src/group.rs` is not safe to delete wholesale: PAID transport code reuses its generic `TunnelClient` and TLS-pump helpers. `src/paid.rs` also uses HWID for local PAID device-credential protection, so HWID removal requires a separate design decision.
 
+
+## Windows CI findings and Group Proxy UI cleanup
+
+- The first Windows `cargo check --all-targets` passed. The first test run executed 755 tests: 708 passed, 43 were ignored, and 4 failed. One failure was the now-retired Group Proxy settings expectation; the other failures exposed brittle Windows test assumptions (CRLF normalization in a fixture and optional `.lnk` description metadata).
+- Updated the settings migration test and Group Proxy license UI to reflect that Group Proxy activation through Telegram is unavailable in clean-build. The ordinary DNS/local-proxy path remains separate.
+- Normalized the PAID bootstrap CRLF fixture before converting it, and stopped requiring Windows Shell to preserve optional shortcut description metadata in the launch-guard test.
+- A fresh Windows CI run was queued after these test fixes. Its result is not yet known; do not treat the earlier failed run as a pass.
+
 ## Release gate
 
 Do not label any build “safe” or “audited” until runtime network behavior, filesystem/registry/task changes, installer behavior, dependency provenance, and update verification have all been tested and documented.
