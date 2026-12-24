@@ -679,14 +679,14 @@ $enable=$true;
 & {{ {SHORTCUT_SCRIPT} }}
 $link=$shell.CreateShortcut($path);
 if ($link.TargetPath -ne $helper -or $link.Arguments -ne ($flag + ' "' + $app + '"') -or
-    $link.WorkingDirectory -ne $dir) {{ throw 'Link metadata' }}
+    $link.WorkingDirectory.TrimEnd('\','/') -ne $dir.TrimEnd('\','/')) {{ throw 'Link metadata' }}
 [IO.File]::WriteAllText($source, 'second');
 & {{ {SHORTCUT_SCRIPT} }}
 if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not replaced' }}
 $enable=$false;
 & {{ {SHORTCUT_SCRIPT} }}
 $link=$shell.CreateShortcut($path);
-if ($link.TargetPath -ne $app -or $link.Arguments -or $link.WorkingDirectory -ne $dir) {{ throw 'Restore failed' }}
+if ($link.TargetPath -ne $app -or $link.Arguments -or $link.WorkingDirectory.TrimEnd('\','/') -ne $dir.TrimEnd('\','/')) {{ throw 'Restore failed' }}
 "#,
             dir.display().to_string().replace('\'', "''"),
         );
