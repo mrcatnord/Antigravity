@@ -1,4 +1,4 @@
-//! New-version check against GitHub Releases and the nova.gratis mirror.
+//! New-version check against this fork's GitHub Releases only.
 //!
 //! Synchronous on purpose, like the rest of the crate: HTTP/1.1 over a rustls
 //! stream, the same pattern `doh.rs` and `proxy.rs` already use. The GUI runs
@@ -16,16 +16,16 @@ use rustls::{ClientConfig, ClientConnection};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub const RELEASES_LATEST_URL: &str = "https://github.com/confeden/Antigravity/releases/latest";
-pub const NOVA_DOWNLOAD_URL: &str = "https://nova.gratis/download/#aiunlocker";
+pub const RELEASES_LATEST_URL: &str = "https://github.com/mrcatnord/Antigravity/releases/latest";
+pub const NOVA_DOWNLOAD_URL: &str = "https://github.com/mrcatnord/Antigravity/releases/latest";
 pub const UPDATED_FLAG: &str = "--updated";
 #[cfg(any(unix, test))]
 pub const HANDOFF_FLAG: &str = "--finish-app-update";
 
 const API_HOST: &str = "api.github.com";
-const API_PATH: &str = "/repos/confeden/Antigravity/releases/latest";
+const API_PATH: &str = "/repos/mrcatnord/Antigravity/releases/latest";
 const GITHUB_WEB_HOST: &str = "github.com";
-const GITHUB_LATEST_PATH: &str = "/confeden/Antigravity/releases/latest";
+const GITHUB_LATEST_PATH: &str = "/mrcatnord/Antigravity/releases/latest";
 const NOVA_HOST: &str = "nova.gratis";
 const NOVA_MANIFEST_PATH: &str = "/download/releases.json";
 
@@ -1158,8 +1158,8 @@ fn parse_nova_manifest(bytes: &[u8]) -> Result<ReleaseInfo, String> {
     }
     let releases_base = RELEASES_LATEST_URL
         .strip_suffix("/latest")
-        .unwrap_or("https://github.com/confeden/Antigravity/releases");
-    let html_url = if product.release_url.starts_with("https://github.com/confeden/Antigravity/releases/") {
+        .unwrap_or("https://github.com/mrcatnord/Antigravity/releases");
+    let html_url = if product.release_url.starts_with("https://github.com/mrcatnord/Antigravity/releases/") {
         product.release_url
     } else {
         format!("{releases_base}/tag/{tag}")
@@ -1332,10 +1332,14 @@ fn load_cache() -> UpdateCache {
     let Some(path) = cache_path() else {
         return UpdateCache::default();
     };
-    fs::read(&path)
+    let mut cache = fs::read(&path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // Discard cached releases and mirror URLs from the upstream publisher.
+    cache.nova_release = None;
+    cache.nova_etag = None;
+    cache
 }
 
 fn save_cache(cache: &UpdateCache) {
@@ -1355,79 +1359,47 @@ fn save_cache(cache: &UpdateCache) {
 }
 
 fn check_with_cache(cache: &mut UpdateCache) -> Result<ReleaseInfo, String> {
-    let gh_etag = cache.github_etag.as_deref();
-    let nv_etag = cache.nova_etag.as_deref();
-    let (gh_res, nv_res) = std::thread::scope(|scope| {
-        let gh = scope.spawn(move || fetch_github_api(gh_etag));
-        let nv = scope.spawn(move || fetch_nova_manifest(nv_etag));
-        (
-            gh.join().unwrap_or_else(|_| Err("GitHub check panicked".into())),
-            nv.join().unwrap_or_else(|_| Err("nova.gratis check panicked".into())),
-        )
-    });
+    // clean-build must never install an upstream publisher's binary. Only
+    // releases from mrcatnord/Antigravity are trusted as update candidates.
+    cache.nova_release = None;
+    cache.nova_etag = None;
 
-    let mut any_ok = false;
-    let mut github_failed = false;
     let mut errors = Vec::new();
-
-    match gh_res {
+    match fetch_github_api(cache.github_etag.as_deref()) {
         Ok(SourceFetch::Updated { release, etag }) => {
-            any_ok = true;
             cache.github_release = Some(release);
             cache.github_etag = etag;
+            if let Some(release) = merge_releases(cache.github_release.clone(), None, false) {
+                save_cache(cache);
+                return Ok(release);
+            }
         }
         Ok(SourceFetch::NotModified) => {
-            any_ok = true;
+            if let Some(release) = merge_releases(cache.github_release.clone(), None, false) {
+                return Ok(release);
+            }
         }
-        Err(e) => {
-            github_failed = true;
-            errors.push(e);
-        }
+        Err(error) => errors.push(error),
     }
 
-    match nv_res {
-        Ok(SourceFetch::Updated { release, etag }) => {
-            any_ok = true;
-            cache.nova_release = Some(release);
-            cache.nova_etag = etag;
-        }
-        Ok(SourceFetch::NotModified) => {
-            any_ok = true;
-        }
-        Err(e) => {
-            errors.push(e);
-        }
-    }
-
-    if any_ok {
-        if let Some(merged) = merge_releases(
-            cache.github_release.clone(),
-            cache.nova_release.clone(),
-            github_failed,
-        ) {
-            save_cache(cache);
-            return Ok(merged);
-        }
-    }
-
-    // Both JSON sources failed or yielded no valid release: try lightweight HEAD redirect.
+    // No upstream mirror fallback: until this fork publishes a release, there
+    // is deliberately no external binary source to fall back to.
     match fetch_github_latest_redirect() {
-        Ok(rel) => Ok(rel),
-        Err(head_err) => {
-            errors.push(head_err);
+        Ok(release) => Ok(release),
+        Err(error) => {
+            errors.push(error);
             Err(errors.join("; "))
         }
     }
 }
 
-/// Synchronously fetches the latest release across the GitHub API, nova.gratis mirror,
-/// and the GitHub web redirect fallback.
+/// Synchronously fetches the latest release from this fork's GitHub API or redirect fallback.
 pub fn fetch_latest_release() -> Result<ReleaseInfo, String> {
     let mut cache = UpdateCache::default();
     check_with_cache(&mut cache)
 }
 
-/// Check GitHub Releases & nova.gratis at startup, with exponential backoff on errors,
+/// Check this fork's GitHub Releases at startup, with exponential backoff on errors,
 /// and every 4 hours while the UI is open.
 pub fn spawn_watch_events(
     tx: std::sync::mpsc::Sender<UpdateEvent>,
@@ -1585,7 +1557,7 @@ mod tests {
     fn test_release_json_deserialization() {
         let sample = r#"{
             "tag_name": "v2.11.0_4",
-            "html_url": "https://github.com/confeden/Antigravity/releases/tag/v2.11.0_4",
+            "html_url": "https://github.com/mrcatnord/Antigravity/releases/tag/v2.11.0_4",
             "name": "Релиз v2.11.0_4",
             "draft": false,
             "prerelease": false,
@@ -1617,7 +1589,7 @@ mod tests {
                     "state": "ok",
                     "tag": "v999.0.0.2",
                     "published": "2026-12-17",
-                    "release_url": "https://github.com/confeden/Antigravity/releases/tag/v999.0.0.2",
+                    "release_url": "https://github.com/mrcatnord/Antigravity/releases/tag/v999.0.0.2",
                     "prerelease": false,
                     "files": [
                         {
@@ -1647,10 +1619,10 @@ mod tests {
 
         let gh: ReleaseInfo = serde_json::from_value(serde_json::json!({
             "tag_name": "v999.0.0.2",
-            "html_url": "https://github.com/confeden/Antigravity/releases/tag/v999.0.0.2",
+            "html_url": "https://github.com/mrcatnord/Antigravity/releases/tag/v999.0.0.2",
             "assets": [{
                 "name": "AI_Unlocker_setup-999.0.0.2.exe",
-                "browser_download_url": "https://github.com/confeden/Antigravity/releases/download/v999.0.0.2/AI_Unlocker_setup-999.0.0.2.exe",
+                "browser_download_url": "https://github.com/mrcatnord/Antigravity/releases/download/v999.0.0.2/AI_Unlocker_setup-999.0.0.2.exe",
                 "size": 15122168,
                 "digest": "sha256:f108530810bf119975dfd6ef8311c217e7833b0517e4d449bc86b668de5899dc"
             }]
@@ -1685,7 +1657,7 @@ mod tests {
         assert!(parse_https_url("https://user@nova.gratis/x").is_err());
         assert_eq!(
             resolve_redirect("github.com", 443, "/confeden/Antigravity/releases/tag/v2.41.1").unwrap(),
-            "https://github.com/confeden/Antigravity/releases/tag/v2.41.1"
+            "https://github.com/mrcatnord/Antigravity/releases/tag/v2.41.1"
         );
         assert!(resolve_redirect("github.com", 443, "http://evil.example/x").is_err());
 
