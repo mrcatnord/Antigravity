@@ -681,9 +681,10 @@ $link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
 $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
 $expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).TrimEnd('\\');
+function Apply-Shortcut([string]$path) {{ {SHORTCUT_SCRIPT} }}
 $shortcutExistsBefore = Test-Path -LiteralPath $path -PathType Leaf;
 $enable=$true;
-& {{ {SHORTCUT_SCRIPT} }}
+Apply-Shortcut $path
 $helperExistsAfter = Test-Path -LiteralPath $helper -PathType Leaf;
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
@@ -696,10 +697,10 @@ if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::Or
     throw "Link metadata mismatch: target='$actualTarget' expected='$expectedTarget'; arguments='$($link.Arguments)' expected='$expectedArguments'; workingDirectory='$actualWorkingDirectory' expected='$expectedWorkingDirectory'; shortcutExistsBefore=$shortcutExistsBefore; helperExistsAfter=$helperExistsAfter"
 }}
 [IO.File]::WriteAllText($source, 'second');
-& {{ {SHORTCUT_SCRIPT} }}
+Apply-Shortcut $path
 if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not replaced' }}
 $enable=$false;
-& {{ {SHORTCUT_SCRIPT} }}
+Apply-Shortcut $path
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
 $actualTarget = [IO.Path]::GetFullPath($link.TargetPath);
