@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 pub const RELEASES_LATEST_URL: &str = "https://github.com/mrcatnord/Antigravity/releases/latest";
-pub const NOVA_DOWNLOAD_URL: &str = "https://github.com/mrcatnord/Antigravity/releases/latest";
+pub const DOWNLOAD_PAGE_URL: &str = "https://github.com/mrcatnord/Antigravity/releases/latest";
 pub const UPDATED_FLAG: &str = "--updated";
 #[cfg(any(unix, test))]
 pub const HANDOFF_FLAG: &str = "--finish-app-update";
@@ -1656,7 +1656,7 @@ mod tests {
         assert!(parse_https_url("http://nova.gratis/x").is_err());
         assert!(parse_https_url("https://user@nova.gratis/x").is_err());
         assert_eq!(
-            resolve_redirect("github.com", 443, "/confeden/Antigravity/releases/tag/v2.41.1").unwrap(),
+            resolve_redirect("github.com", 443, "/mrcatnord/Antigravity/releases/tag/v2.41.1").unwrap(),
             "https://github.com/mrcatnord/Antigravity/releases/tag/v2.41.1"
         );
         assert!(resolve_redirect("github.com", 443, "http://evil.example/x").is_err());
