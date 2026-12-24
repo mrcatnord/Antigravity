@@ -692,7 +692,7 @@ if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::Or
     -not [string]::Equals($link.Arguments, $expectedArguments, [StringComparison]::Ordinal) -or
     -not [string]::Equals($actualWorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)) {{
     throw "Link metadata mismatch: target='$actualTarget' expected='$expectedTarget'; arguments='$($link.Arguments)' expected='$expectedArguments'; workingDirectory='$actualWorkingDirectory' expected='$expectedWorkingDirectory'"
-}
+}}
 [IO.File]::WriteAllText($source, 'second');
 & {{ {SHORTCUT_SCRIPT} }}
 if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not replaced' }}
