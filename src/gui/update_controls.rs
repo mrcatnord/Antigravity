@@ -123,7 +123,7 @@ pub(super) fn update_dialog(app: &mut App, ctx: &egui::Context) {
                 ui.add_space(6.0);
                 let mut choice = Choice::None;
                 ui.horizontal(|ui| {
-                    if ui.button("Скачать с nova.gratis").clicked() {
+                    if ui.button("Скачать с GitHub").clicked() {
                         choice = Choice::Nova;
                     }
                     if ui.button("Открыть GitHub Releases").clicked() {
@@ -137,7 +137,7 @@ pub(super) fn update_dialog(app: &mut App, ctx: &egui::Context) {
             });
             match modal.inner {
                 Choice::Nova => {
-                    crate::utils::open_url_as_user(crate::update::NOVA_DOWNLOAD_URL);
+                    crate::utils::open_url_as_user(crate::update::DOWNLOAD_PAGE_URL);
                     app.app_update = Update::Idle;
                 }
                 Choice::GitHub => {
