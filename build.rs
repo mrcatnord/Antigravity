@@ -113,64 +113,11 @@ fn main() {
         release_token, version
     );
 
-    // The fast relay route's whole method lives in the gitignored `src/relay.rs`
-    // and is compiled in only when it AND the credential file are present (owner
-    // build) - the `relay` cfg. A public clone lacks both, builds under
-    // `cfg(not(relay))`, and runs the DNS route. The credential is AES-256-GCM
-    // encrypted here with a random per-build key; neither the key nor the method
-    // is in any committed source. This is not un-reversible (agy's AES-GCM vault
-    // was reversed, and so can an official binary): it keeps the method off the
-    // public repo and off a `strings` dump of the packed binary.
+    // Private relay and built-in exit modules are intentionally disabled in
+    // this public clean-build. Keep the cfg declarations so source-level
+    // fallback implementations compile without unexpected-cfg warnings.
     println!("cargo::rustc-check-cfg=cfg(relay)");
-    println!("cargo:rerun-if-changed=.relay_key");
-    println!("cargo:rerun-if-changed=src/relay.rs");
-    // Off by default since 2.22.0: the external relay went down (2026-10-09), so
-    // the route only cost a failed handshake before benching itself. The files
-    // stay local; `AG_WITH_RELAY=1` compiles the route back in if it returns.
-    println!("cargo:rerun-if-env-changed=AG_WITH_RELAY");
-    let relay = std::env::var("AG_WITH_RELAY").is_ok_and(|v| v == "1")
-        && Path::new("src/relay.rs").exists()
-        && Path::new(".relay_key").exists();
-    if relay {
-        println!("cargo:rustc-cfg=relay");
-        let cred = fs::read_to_string(".relay_key")
-            .expect("read .relay_key")
-            .trim()
-            .to_string();
-        bake_secret("relay_gen.rs", "RELAY", &cred);
-    }
-
-    // The built-in exits - third-party CONNECT proxies that already come out in a
-    // permitted region, so they lift the gate with no DNS trickery at all. Same
-    // arrangement as the relay for the same reason: the *method* is unremarkable
-    // (a plain CONNECT, which upstream.rs already speaks in public source), so
-    // what is private is the address list. `.exits` holds it, `src/exits.rs` uses
-    // it, both are gitignored, and a public clone compiles `cfg(not(exits))` and
-    // takes the routes below.
     println!("cargo::rustc-check-cfg=cfg(exits)");
-    println!("cargo:rerun-if-changed=.exits");
-    println!("cargo:rerun-if-changed=src/exits.rs");
-    // Comments and blank lines are stripped here rather than at runtime, so
-    // nothing but addresses is ever inside the binary. A list with no address
-    // left (every exit measured dead and struck off) is the same as no file: the
-    // route compiles out like it does in a public clone, instead of failing the
-    // build.
-    let exit_list = if Path::new("src/exits.rs").exists() && Path::new(".exits").exists() {
-        fs::read_to_string(".exits")
-            .expect("read .exits")
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .collect::<Vec<_>>()
-            .join("\n")
-    } else {
-        String::new()
-    };
-    let exits = !exit_list.is_empty();
-    if exits {
-        println!("cargo:rustc-cfg=exits");
-        bake_secret("exits_gen.rs", "EXITS", &exit_list);
-    }
 
     println!("cargo:rerun-if-changed=.group");
     let group = if Path::new(".group").exists() {
@@ -214,7 +161,7 @@ fn main() {
             &format!(
                 "AI Unlocker (c) 2026 Brent, t.me/nova_txt. \
                  Origin: github.com/confeden/Antigravity. \
-                 Source-Available Restricted Use License - derivative works not permitted. \
+                 Modified clean-build; upstream source: github.com/confeden/Antigravity. \
                  mark {} build {}",
                 static_canary, release_token
             ),
