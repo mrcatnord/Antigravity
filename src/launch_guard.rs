@@ -38,6 +38,7 @@ function Get-LauncherDigest($file) {
 }
 if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return }
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+$workingDirectory = $link.WorkingDirectory
 if (!$enable) {
     if ($link.TargetPath -ne $helper) { return }
     if ($link.Arguments -notmatch ('^' + [regex]::Escape($flag) + ' "([^"]+)"$')) {
@@ -45,6 +46,7 @@ if (!$enable) {
     }
     $link.TargetPath = $Matches[1]
     $link.Arguments = ''
+    $link.WorkingDirectory = $workingDirectory
     $link.Save()
     return
 }
@@ -68,6 +70,7 @@ if ($link.TargetPath -eq $helper) { return }
 if ($link.IconLocation -eq ',0') { $link.IconLocation = $app + ',0' }
 $link.TargetPath = $helper
 $link.Arguments = $flag + ' "' + $app + '"'
+$link.WorkingDirectory = $workingDirectory
 $link.Save()
 "#;
 
