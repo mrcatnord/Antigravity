@@ -287,8 +287,10 @@ impl Settings {
         !self.group_key.trim().is_empty()
     }
 
+    /// Group Proxy is retired in clean-build. Retain the serialized fields only
+    /// so existing settings files remain readable; never activate this route.
     pub fn group_proxy_wanted(&self) -> bool {
-        self.group_proxy && self.group_proxy_configured()
+        false
     }
 
     pub fn provider_enabled(&self, name: &str) -> bool {
@@ -539,19 +541,19 @@ pub fn local_proxy_wanted() -> bool {
 
 /// Whether the configured group proxy may be used as a route.
 pub fn group_proxy_enabled() -> bool {
-    !crate::paid::antigravity_enabled() && cached().group_proxy_wanted()
+    false
 }
 
 /// WSL Gemini has an independent FREE/PAID choice. A PAID Antigravity
 /// selection must not turn off an explicitly enabled FREE licence for it.
 #[cfg(windows)]
 pub(crate) fn wsl_gemini_group_enabled() -> bool {
-    cached().group_proxy_wanted()
+    false
 }
 
 pub(crate) fn free_bypass_wanted() -> bool {
     let c = cached();
-    c.dns || c.local_proxy || c.group_proxy_wanted()
+    c.dns || c.local_proxy
 }
 
 /// The user's own proxy was set after the group code, so it goes first.
