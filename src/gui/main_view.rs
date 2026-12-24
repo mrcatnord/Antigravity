@@ -77,7 +77,6 @@ pub(super) struct ViewState {
     free_cmd_copied: bool,
     free_manual_activate: bool,
     free_last_auto_key: Option<String>,
-    free_clipboard_checked_at: Option<Instant>,
     #[cfg(target_os = "linux")]
     gemini_tab_message: Option<String>,
     #[cfg(windows)]
@@ -844,7 +843,6 @@ fn license(app: &mut App, ui: &mut egui::Ui) {
 }
 
 const BOT_CMD_ERROR: &str = "Команду для бота нужно отправить в Телеграм";
-const FREE_CLIPBOARD_POLL_INTERVAL: Duration = Duration::from_millis(800);
 
 fn is_bot_command(text: &str) -> bool {
     let bytes = text.trim().as_bytes();
@@ -964,23 +962,6 @@ fn free_license_block(
         ui.add_space(2.0);
     }
 
-    #[cfg(not(test))]
-    if !app.main_view.free_manual_activate && enabled {
-        if app
-            .main_view
-            .free_clipboard_checked_at
-            .is_none_or(|at| at.elapsed() >= FREE_CLIPBOARD_POLL_INTERVAL)
-        {
-            app.main_view.free_clipboard_checked_at = Some(Instant::now());
-            if let Some(clip) = crate::utils::clipboard_text() {
-                maybe_auto_activate_free_from_text(app, &clip);
-            }
-        }
-        if app.main_view.free_cmd_copied {
-            ui.ctx().request_repaint_after(FREE_CLIPBOARD_POLL_INTERVAL);
-        }
-    }
-
     let mut enter = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
@@ -992,7 +973,6 @@ fn free_license_block(
                 let command = format!("/free+{}", crate::hwid::pc_code());
                 if crate::utils::set_clipboard_text(&command) {
                     app.main_view.free_cmd_copied = true;
-                    app.main_view.free_clipboard_checked_at = Some(Instant::now());
                     if app
                         .main_view
                         .proxy_saved
