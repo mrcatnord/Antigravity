@@ -681,8 +681,10 @@ $link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
 $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
 $expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).TrimEnd('\\');
+$shortcutExistsBefore = Test-Path -LiteralPath $path -PathType Leaf;
 $enable=$true;
 & {{ {SHORTCUT_SCRIPT} }}
+$helperExistsAfter = Test-Path -LiteralPath $helper -PathType Leaf;
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
 $actualTarget = [IO.Path]::GetFullPath($link.TargetPath);
@@ -691,7 +693,7 @@ $expectedArguments = $flag + ' "' + $app + '"';
 if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::OrdinalIgnoreCase) -or
     -not [string]::Equals($link.Arguments, $expectedArguments, [StringComparison]::Ordinal) -or
     -not [string]::Equals($actualWorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)) {{
-    throw "Link metadata mismatch: target='$actualTarget' expected='$expectedTarget'; arguments='$($link.Arguments)' expected='$expectedArguments'; workingDirectory='$actualWorkingDirectory' expected='$expectedWorkingDirectory'"
+    throw "Link metadata mismatch: target='$actualTarget' expected='$expectedTarget'; arguments='$($link.Arguments)' expected='$expectedArguments'; workingDirectory='$actualWorkingDirectory' expected='$expectedWorkingDirectory'; shortcutExistsBefore=$shortcutExistsBefore; helperExistsAfter=$helperExistsAfter"
 }}
 [IO.File]::WriteAllText($source, 'second');
 & {{ {SHORTCUT_SCRIPT} }}
