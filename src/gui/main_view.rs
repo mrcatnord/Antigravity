@@ -900,7 +900,8 @@ fn free_license_block(
     ui.add_space(4.0);
     ui.label(
         egui::RichText::new(
-            "Групповой прокси и активация через Telegram отключены в clean-build.              Встроенный обход Antigravity/Gemini через DNS и локальный прокси работает отдельно.",
+            "Групповой прокси и активация через Telegram отключены в clean-build.\n\
+             Встроенный обход Antigravity/Gemini через DNS и локальный прокси работает отдельно.",
         )
         .size(12.5)
         .color(colors.muted),
