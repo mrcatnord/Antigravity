@@ -700,14 +700,14 @@ $link=$shell.CreateShortcut($path);
 $link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
 $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
-$expectedWorkingDirectory = [AGUnlockerPath]::Long($originalWorkingDirectory).TrimEnd('\\');
+$expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).TrimEnd('\\');
 $enable=$true;
 function Apply-Shortcut([string]$path, [bool]$enabled, [string]$flag, [string]$helper, [string]$source, [string]$app) {{ $enable=$enabled; Write-Output "DEBUG path=$path enable=$enable flag=$flag helper=$helper source=$source app=$app"; {SHORTCUT_SCRIPT} }}
 $shortcutExistsBefore = Test-Path -LiteralPath $path -PathType Leaf;
 Apply-Shortcut $path $true $flag $helper $source $app
 $helperExistsAfter = Test-Path -LiteralPath $helper -PathType Leaf;
 $link=$shell.CreateShortcut($path);
-$actualWorkingDirectory = [AGUnlockerPath]::Long($link.WorkingDirectory).TrimEnd('\\');
+$actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
 $actualTarget = [AGUnlockerPath]::Long($link.TargetPath);
 $expectedTarget = [AGUnlockerPath]::Long($helper);
 $expectedArguments = $flag + ' "' + $app + '"';
@@ -723,7 +723,7 @@ $enable=$false;
 Apply-Shortcut $path $false $flag $helper $source $app
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
-$actualTarget = [IO.Path]::GetFullPath($link.TargetPath);
+$actualTarget = [AGUnlockerPath]::Long($link.TargetPath);
 $expectedTarget = [AGUnlockerPath]::Long($app);
 if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::OrdinalIgnoreCase) -or
     $link.Arguments -or
