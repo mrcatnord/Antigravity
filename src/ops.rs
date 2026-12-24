@@ -605,7 +605,7 @@ fn run_worker(
                 if changed {
                     ctx.settings.telemetry_disable_claude = on;
                     ctx.settings.telemetry_claude_init =
-                        crate::settings::TelemetryInit::Settled;
+                        crate::settings::TelemetryInit::UserChoice;
                     ctx.settings.save();
                     push_status(&mut ctx, Scan::Settings);
                     let back = own.clone();
@@ -3775,11 +3775,12 @@ mod tests {
 
         let mut opted_in = Settings::default();
         opted_in.telemetry_disable_claude = true;
-        assert!(settle_telemetry_defaults_for(&mut opted_in, true));
+        opted_in.telemetry_claude_init = crate::settings::TelemetryInit::UserChoice;
+        assert!(!settle_telemetry_defaults_for(&mut opted_in, true));
         assert!(opted_in.telemetry_disable_claude);
         assert_eq!(
             opted_in.telemetry_claude_init,
-            crate::settings::TelemetryInit::Settled
+            crate::settings::TelemetryInit::UserChoice
         );
     }
 
@@ -3798,7 +3799,7 @@ mod tests {
 
         let mut enabled = Settings::default();
         enabled.telemetry_disable_claude = true;
-        enabled.telemetry_claude_init = crate::settings::TelemetryInit::Settled;
+        enabled.telemetry_claude_init = crate::settings::TelemetryInit::UserChoice;
         assert!(!enabled.should_offer_claude_telemetry(true));
     }
 }
