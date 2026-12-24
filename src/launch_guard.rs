@@ -681,9 +681,9 @@ $link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
 $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
 $expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).TrimEnd('\\');
+$enable=$true;
 function Apply-Shortcut([string]$path) {{ {SHORTCUT_SCRIPT} }}
 $shortcutExistsBefore = Test-Path -LiteralPath $path -PathType Leaf;
-$enable=$true;
 Apply-Shortcut $path
 $helperExistsAfter = Test-Path -LiteralPath $helper -PathType Leaf;
 $link=$shell.CreateShortcut($path);
