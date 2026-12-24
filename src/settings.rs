@@ -706,8 +706,8 @@ mod tests {
         let recorded = parse(r#"{"client_patch": false, "patch_declined": false}"#).expect("loads");
         assert!(!recorded.patch_declined && !recorded.decline_unrecorded);
         assert!(
-            recorded.auto_patch_wanted(),
-            "a recorded answer is taken as is"
+            !recorded.auto_patch_wanted(),
+            "a recorded answer does not override the safe auto-patch default"
         );
     }
 
@@ -762,7 +762,7 @@ mod tests {
         let json = r#"{"dns": false, "something_from_the_future": 7}"#;
         let s: Settings = serde_json::from_str(json).expect("unknown fields are ignored");
         assert!(!s.dns);
-        assert!(s.local_proxy, "fields left out keep their default");
+        assert!(!s.local_proxy, "fields left out keep the safe default");
         assert_eq!(s.theme, ThemeMode::System);
     }
 
