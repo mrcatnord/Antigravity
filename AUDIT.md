@@ -72,7 +72,7 @@ This is an initial static review of the public source tree and selected call pat
 
 ## Legacy Group Proxy settings migration
 
-- `Settings::parse` now discards the old `group_key`, `group_key_at`, and `group_proxy` values. A stale key is no longer restored into the UI or live settings after an upgrade; a subsequent settings save omits the empty key.
+- `Settings::parse` now discards the old `group_key`, `group_key_at`, and `group_proxy` values. `Settings::load` detects legacy Group Proxy data and best-effort saves the sanitized settings immediately, removing the old key from disk as well as from the UI/live settings.
 - `group_proxy_configured()` and the settings accessor now report no configured Group Proxy key.
 - `src/group.rs` is not safe to delete wholesale: PAID transport code reuses its generic `TunnelClient` and TLS-pump helpers. `src/paid.rs` also uses HWID for local PAID device-credential protection, so HWID removal requires a separate design decision.
 
