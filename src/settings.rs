@@ -846,9 +846,16 @@ mod tests {
         };
         assert!(!settled.should_offer_claude_telemetry(true));
 
+        let legacy_on = parse(
+            r#"{"telemetry_disable_claude":true,"telemetry_claude_init":"settled"}"#,
+        )
+        .unwrap();
+        assert!(!legacy_on.telemetry_disable_claude);
+        assert_eq!(legacy_on.telemetry_claude_init, TelemetryInit::Settled);
+
         let enabled = Settings {
             telemetry_disable_claude: true,
-            telemetry_claude_init: TelemetryInit::Settled,
+            telemetry_claude_init: TelemetryInit::UserChoice,
             ..Settings::default()
         };
         assert!(!enabled.should_offer_claude_telemetry(true));
