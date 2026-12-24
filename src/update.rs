@@ -1317,7 +1317,7 @@ fn load_cache() -> UpdateCache {
     let Some(path) = cache_path() else {
         return UpdateCache::default();
     };
-    let mut cache = fs::read(&path)
+    let mut cache: UpdateCache = fs::read(&path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
