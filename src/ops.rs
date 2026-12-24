@@ -2114,33 +2114,8 @@ fn apply(ctx: &mut Ctx, cap: Cap, on: bool) {
                 },
             );
         }
-        (Cap::GroupProxy, on) => {
-            if on && !ctx.settings.group_proxy_configured() {
-                ctx.log(Level::Warn, "Добавьте код для прокси из группы.");
-                return;
-            }
-            if ctx.settings.group_proxy != on {
-                let mut settings = ctx.settings.clone();
-                settings.group_proxy = on;
-                if !settings.save() {
-                    ctx.log(Level::Err, "Не удалось сохранить состояние FREE.");
-                    return;
-                }
-                ctx.settings = settings;
-            }
-            ctx.log(
-                Level::Ok,
-                if on {
-                    "Прокси из группы включён."
-                } else {
-                    "Прокси из группы выключен."
-                },
-            );
-            if on {
-                ensure_route_carrier(ctx);
-            } else {
-                release_route_carrier(ctx);
-            }
+        (Cap::GroupProxy, _) => {
+            ctx.log(Level::Warn, "Group Proxy отключён в clean-build.");
         }
     }
 }
@@ -3236,21 +3211,8 @@ fn proxy_saved(ctx: &Ctx, cap: Cap, result: Result<(), String>) {
     (ctx.wake)();
 }
 
-fn set_group_key(ctx: &mut Ctx, text: &str, enable: bool) -> Result<(), String> {
-    crate::group_key::parse_key(text).map_err(|error| error.to_string())?;
-    let mut settings = ctx.settings.clone();
-    settings.group_proxy = enable || settings.group_proxy_wanted();
-    settings.group_key = text.trim().to_string();
-    settings.group_key_at = crate::gate::now_unix();
-    if !settings.save() {
-        return Err("Не удалось сохранить код из группы.".into());
-    }
-    ctx.settings = settings;
-    if ctx.settings.group_proxy_wanted() {
-        apply(ctx, Cap::GroupProxy, true);
-    }
-    ctx.log(Level::Ok, "Ключ принят.");
-    Ok(())
+fn set_group_key(_ctx: &mut Ctx, _text: &str, _enable: bool) -> Result<(), String> {
+    Err("Group Proxy удалён из clean-build; ключи группы не принимаются.".into())
 }
 
 fn set_own_proxy(ctx: &mut Ctx, text: &str, enable: bool) -> Result<(), String> {
