@@ -1314,6 +1314,8 @@ fn merge_releases(
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 struct UpdateCache {
     #[serde(default)]
+    source_repo: Option<String>,
+    #[serde(default)]
     github_etag: Option<String>,
     #[serde(default)]
     nova_etag: Option<String>,
@@ -1336,9 +1338,15 @@ fn load_cache() -> UpdateCache {
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
-    // Discard cached releases and mirror URLs from the upstream publisher.
-    cache.nova_release = None;
-    cache.nova_etag = None;
+    // The old cache was populated from confeden/Antigravity and nova.gratis.
+    // Invalidate it once when changing update ownership, then keep our own ETag.
+    if cache.source_repo.as_deref() != Some("mrcatnord/Antigravity") {
+        cache.github_etag = None;
+        cache.github_release = None;
+        cache.nova_etag = None;
+        cache.nova_release = None;
+        cache.source_repo = Some("mrcatnord/Antigravity".to_string());
+    }
     cache
 }
 
@@ -1361,6 +1369,7 @@ fn save_cache(cache: &UpdateCache) {
 fn check_with_cache(cache: &mut UpdateCache) -> Result<ReleaseInfo, String> {
     // clean-build must never install an upstream publisher's binary. Only
     // releases from mrcatnord/Antigravity are trusted as update candidates.
+    cache.source_repo = Some("mrcatnord/Antigravity".to_string());
     cache.nova_release = None;
     cache.nova_etag = None;
 
