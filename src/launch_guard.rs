@@ -49,7 +49,7 @@ public static class AGUnlockerPath {
 }
 '@ | Out-Null
 }
-function Get-ShortcutPathfunction Get-ShortcutPath([string]$path) { [AGUnlockerPath]::Long($path) }
+function Get-ShortcutPath([string]$path) { [AGUnlockerPath]::Long($path) }
 function Get-LauncherDigest($file) {
     $stream = [IO.File]::Open($file, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
     $sha = [Security.Cryptography.SHA256]::Create()
