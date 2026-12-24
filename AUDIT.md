@@ -101,7 +101,7 @@ This is an initial static review of the public source tree and selected call pat
 ## Claude telemetry opt-in correction
 
 - First-run settings settlement no longer enables Claude telemetry suppression automatically when Claude Code/Desktop is detected. It records install state but leaves the setting off.
-- A previously saved `telemetry_disable_claude=true` remains respected as an existing saved preference; a new explicit user action can still enable or disable the feature. No Claude file, registry or telemetry queue should be changed solely due to installation detection.
+- Legacy `telemetry_disable_claude=true` values without the new explicit `user_choice` marker are reset during settings migration, because older builds could set them automatically. A new explicit user action is persisted with that marker. No Claude file, registry or telemetry queue should be changed solely due to installation detection.
 - Updated the unit test to assert the no-implicit-change behavior and preserve explicit opt-in.
 
 ## Release gate
