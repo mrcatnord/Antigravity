@@ -52,6 +52,7 @@ This is an initial static review of the public source tree and selected call pat
 
 1. Map module references and feature dependencies before deleting code.
 2. [Completed] Make NRPT conflict detection read-only and skip conflicting names; remove automatic clipboard polling; disable private relay/exit build hooks.
+3. [Completed, runtime isolation] Disable Group Proxy activation and routing; reject group-key submission. Group implementation and HWID source are still present and will be removed only after remaining references are migrated.
 3. Remove group/PAID/Claude features in small commits.
 4. Disable persistence by default and add explicit enable/disable + rollback.
 5. Replace upstream update endpoints and DNS endpoint feed.
