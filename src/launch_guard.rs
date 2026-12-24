@@ -683,7 +683,7 @@ $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
 $expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).TrimEnd('\\');
 $enable=$true;
-function Apply-Shortcut([string]$path, [bool]$enabled, [string]$flag, [string]$helper, [string]$source, [string]$app) {{ $enable=$enabled; {SHORTCUT_SCRIPT} }}
+function Apply-Shortcut([string]$path, [bool]$enabled, [string]$flag, [string]$helper, [string]$source, [string]$app) {{ $enable=$enabled; Write-Output "DEBUG path=$path enable=$enable flag=$flag helper=$helper source=$source app=$app"; {SHORTCUT_SCRIPT} }}
 $shortcutExistsBefore = Test-Path -LiteralPath $path -PathType Leaf;
 Apply-Shortcut $path $true $flag $helper $source $app
 $helperExistsAfter = Test-Path -LiteralPath $helper -PathType Leaf;
@@ -718,7 +718,8 @@ if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::Or
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(
             out.status.success(),
-            "{}",
+            "stdout: {}\nstderr: {}",
+            String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
         );
     }
