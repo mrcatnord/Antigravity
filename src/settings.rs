@@ -198,18 +198,18 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        // The built-in bypass ships on. Optional proxies need user configuration.
+        // Safe first-run defaults: no patching, DNS changes, proxy routing or persistence until the user opts in.
         Self {
             client_patch: false,
-            auto_patch: true,
+            auto_patch: false,
             group_key: String::new(),
             legacy_license_key: String::new(),
             group_key_at: 0,
             own_proxy_at: 0,
             patch_declined: false,
             decline_unrecorded: false,
-            dns: true,
-            local_proxy: true,
+            dns: false,
+            local_proxy: false,
             group_proxy: false,
             debug_route: String::new(),
             disabled_providers: Vec::new(),
@@ -601,7 +601,7 @@ mod tests {
         // Nothing has been written in a test process, so this exercises the
         // "first run" path that every new user takes.
         let s = Settings::default();
-        assert!(s.dns && s.local_proxy && s.auto_patch);
+        assert!(!s.dns && !s.local_proxy && !s.auto_patch);
         assert!(!s.group_proxy_wanted());
         assert!(s.rotate_providers, "the pool races by default");
         assert!(
@@ -609,8 +609,8 @@ mod tests {
             "nothing is patched until something patches it"
         );
         assert!(
-            s.auto_patch_wanted(),
-            "a fresh install is patched unasked (D27): that is what auto-patch is for"
+            !s.auto_patch_wanted(),
+            "a fresh install must not install a persistent auto-patch task without opt-in"
         );
     }
 
