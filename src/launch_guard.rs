@@ -685,8 +685,14 @@ $enable=$true;
 & {{ {SHORTCUT_SCRIPT} }}
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
-if ($link.TargetPath -ne $helper -or $link.Arguments -ne ($flag + ' "' + $app + '"') -or
-    $actualWorkingDirectory -ine $expectedWorkingDirectory) {{ throw "Link metadata: working directory changed (expected '$expectedWorkingDirectory', got '$actualWorkingDirectory')" }}
+$actualTarget = [IO.Path]::GetFullPath($link.TargetPath);
+$expectedTarget = [IO.Path]::GetFullPath($helper);
+$expectedArguments = $flag + ' "' + $app + '"';
+if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::OrdinalIgnoreCase) -or
+    -not [string]::Equals($link.Arguments, $expectedArguments, [StringComparison]::Ordinal) -or
+    -not [string]::Equals($actualWorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)) {{
+    throw "Link metadata mismatch: target='$actualTarget' expected='$expectedTarget'; arguments='$($link.Arguments)' expected='$expectedArguments'; workingDirectory='$actualWorkingDirectory' expected='$expectedWorkingDirectory'"
+}
 [IO.File]::WriteAllText($source, 'second');
 & {{ {SHORTCUT_SCRIPT} }}
 if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not replaced' }}
@@ -694,7 +700,13 @@ $enable=$false;
 & {{ {SHORTCUT_SCRIPT} }}
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
-if ($link.TargetPath -ne $app -or $link.Arguments -or $actualWorkingDirectory -ine $expectedWorkingDirectory) {{ throw "Restore failed: working directory changed (expected '$expectedWorkingDirectory', got '$actualWorkingDirectory')" }}
+$actualTarget = [IO.Path]::GetFullPath($link.TargetPath);
+$expectedTarget = [IO.Path]::GetFullPath($app);
+if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::OrdinalIgnoreCase) -or
+    $link.Arguments -or
+    -not [string]::Equals($actualWorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)) {{
+    throw "Restore mismatch: target='$actualTarget' expected='$expectedTarget'; arguments='$($link.Arguments)'; workingDirectory='$actualWorkingDirectory' expected='$expectedWorkingDirectory'"
+}
 "#,
             dir.display().to_string().replace('\'', "''"),
         );
