@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::status::{self, Action, Tone};
-use super::{theme, widgets, App, DONATE_URL, TELEGRAM_GROUP_URL, TELEGRAM_KEYS_URL};
+use super::{theme, widgets, App, DONATE_URL, TELEGRAM_GROUP_URL};
 use crate::ops::{Cap, Cmd, InstallRow, Level, State};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
