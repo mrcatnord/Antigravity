@@ -12,9 +12,9 @@ This is an initial static review of the public source tree and selected call pat
 
 | Area | Initial finding | Risk / disposition |
 |---|---|---|
-| DNS / NRPT | `src/dns.rs::take_over_conflicting_rules` actively removes matching namespaces from NRPT rules owned by other software (or deletes the foreign rule when no namespaces remain). | High system-integrity risk. Change to read-only conflict detection; do not modify foreign rules. Skip conflicting namespaces and explain the conflict to the user. |
+| DNS / NRPT | `src/dns.rs` originally removed matching namespaces from NRPT rules owned by other software. In commit `279e9dd`, this path was changed to read-only conflict detection; the `clean-build` branch no longer intentionally modifies foreign NRPT rules in this function. | High system-integrity risk. Change to read-only conflict detection; do not modify foreign rules. Skip conflicting namespaces and explain the conflict to the user. |
 | Windows background tasks | `src/background.rs` registers logon-triggered Scheduled Tasks for the DNS forwarder and watchdog; it also has registry Run-key fallback logic. | Persistent system changes. Keep disabled until the user explicitly enables the relevant capability; make install/remove behavior visible and reversible. |
-| Clipboard | `src/gui/main_view.rs` polls clipboard text periodically while FREE activation is active; manual paste also reads clipboard on right-click. | Unnecessary background access. Remove periodic polling/auto-activation; retain explicit user-initiated paste only. |
+| Clipboard | `src/gui/main_view.rs` previously polled clipboard text every 800 ms while FREE activation was active. Commit `885a0b0` removes that automatic polling and its timer state. Explicit user-triggered clipboard actions remain for now. | Unnecessary background access. Remove periodic polling/auto-activation; retain explicit user-initiated paste only. |
 | Claude telemetry | `src/telemetry.rs` edits Claude Code/Desktop settings, registry/policy state and local telemetry queues; `src/ops.rs` can invoke it from saved settings. | Out of scope for a Gemini/Antigravity-only Windows client. Remove Claude telemetry integration rather than silently changing another application's state. |
 | HWID / group access | `src/hwid.rs`, `src/group_key.rs`, and `src/group.rs` derive a device code and use it in group proxy authorization. | Remove with group proxy and group-key functionality; do not keep device fingerprinting in the minimal client. |
 | Group / PAID modules | `src/group.rs`, `src/paid*.rs`, `src/group_key.rs`, and related UI contain remote group proxy, paid service routing and licensing flows. | Remove from the intended FREE-only build. Do not bypass third-party service subscriptions or licensing. |
@@ -51,8 +51,8 @@ This is an initial static review of the public source tree and selected call pat
 ## Work sequence
 
 1. Map module references and feature dependencies before deleting code.
-2. Remove group/PAID/Claude/clipboard-polling features in small commits.
-3. Replace DNS conflict takeover with read-only conflict detection.
+2. [Completed] Make NRPT conflict detection read-only; remove automatic clipboard polling.
+3. Remove group/PAID/Claude features in small commits.
 4. Disable persistence by default and add explicit enable/disable + rollback.
 5. Replace upstream update endpoints and DNS endpoint feed.
 6. Run formatting, unit tests, dependency/license checks and Windows x64 CI.
