@@ -34,8 +34,10 @@ pub enum TelemetryInit {
     Unsettled,
     /// Settled while the app was not installed; offer in Overview if installed later.
     AbsentAtInit,
-    /// Settled while installed or after explicit user toggle/dismiss; never re-prompt on updates.
+    /// Settled while installed or after dismissing an offer; never re-prompt on updates.
     Settled,
+    /// The user explicitly chose whether Claude telemetry management is enabled.
+    UserChoice,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -234,8 +236,8 @@ impl Default for Settings {
 impl Settings {
     pub fn load() -> Self {
         match read() {
-            Read::Parsed(s, migrated_group_data) => {
-                if migrated_group_data {
+            Read::Parsed(s, migrated_legacy_settings) => {
+                if migrated_legacy_settings {
                     // Best-effort removal of a retired Group Proxy credential
                     // from disk, not only from the in-memory settings object.
                     let _ = s.save();
@@ -338,7 +340,7 @@ fn read() -> Read {
     };
     match std::fs::read_to_string(path) {
         Ok(text) => {
-            let migrated_group_data = serde_json::from_str::<serde_json::Value>(
+            let migrated_legacy_settings = serde_json::from_str::<serde_json::Value>(
                 text.trim_start_matches('\u{feff}'),
             )
             .ok()
@@ -352,9 +354,17 @@ fn read() -> Read {
                         .get("group_key_at")
                         .and_then(serde_json::Value::as_u64)
                         .is_some_and(|timestamp| timestamp > 0)
+                    || (value
+                        .get("telemetry_disable_claude")
+                        .and_then(serde_json::Value::as_bool)
+                        == Some(true)
+                        && value
+                            .get("telemetry_claude_init")
+                            .and_then(serde_json::Value::as_str)
+                            != Some("user_choice"))
             });
             parse(&text).map_or(Read::Broken, |settings| {
-                Read::Parsed(settings, migrated_group_data)
+                Read::Parsed(settings, migrated_legacy_settings)
             })
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Read::Missing,
@@ -394,6 +404,12 @@ fn parse(text: &str) -> Option<Settings> {
     s.group_key.clear();
     s.group_key_at = 0;
     s.group_proxy = false;
+    // Older builds could silently turn telemetry suppression on just because
+    // Claude was installed. Treat that legacy value as non-consensual; only a
+    // saved explicit UserChoice is allowed to remain enabled.
+    if s.telemetry_disable_claude && s.telemetry_claude_init != TelemetryInit::UserChoice {
+        s.telemetry_disable_claude = false;
+    }
     if tel_init_missing && tel_explicit_off {
         s.telemetry_claude_init = TelemetryInit::Settled;
     }
@@ -839,6 +855,6 @@ mod tests {
         let json = serde_json::to_string(&enabled).unwrap();
         let parsed = parse(&json).unwrap();
         assert!(parsed.telemetry_disable_claude);
-        assert_eq!(parsed.telemetry_claude_init, TelemetryInit::Settled);
+        assert_eq!(parsed.telemetry_claude_init, TelemetryInit::UserChoice);
     }
 }
