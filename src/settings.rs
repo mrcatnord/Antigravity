@@ -629,6 +629,7 @@ mod tests {
     #[test]
     fn a_patch_switched_off_by_hand_is_not_put_back() {
         let mut s = Settings::default();
+        s.auto_patch = true;
         s.patch_declined = true;
         assert!(s.auto_patch, "the auto-patch wish itself is kept");
         assert!(!s.auto_patch_wanted());
