@@ -5116,7 +5116,7 @@ public static class Program {{
         fs::create_dir_all(&dir).unwrap();
         let entry = dir.join("main.js");
         let body = "/*!--------------------------------------------------------*/\r\nconsole.log('ide');\r\n";
-        let crlf_bootstrap = BOOTSTRAP.replace('\n', "\r\n");
+        let crlf_bootstrap = BOOTSTRAP.replace("\r\n", "\n").replace('\n', "\r\n");
         fs::write(&entry, format!("{crlf_bootstrap}{body}")).unwrap();
 
         install_bootstrap(&entry).unwrap();
