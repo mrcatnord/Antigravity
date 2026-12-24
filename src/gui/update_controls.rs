@@ -113,7 +113,6 @@ pub(super) fn update_dialog(app: &mut App, ctx: &egui::Context) {
             enum Choice {
                 None,
                 Download,
-                GitHub,
                 Close,
             }
             let modal = egui::Modal::new(egui::Id::new("manual-update")).show(ctx, |ui| {
@@ -123,11 +122,8 @@ pub(super) fn update_dialog(app: &mut App, ctx: &egui::Context) {
                 ui.add_space(6.0);
                 let mut choice = Choice::None;
                 ui.horizontal(|ui| {
-                    if ui.button("Скачать с GitHub").clicked() {
-                        choice = Choice::Download;
-                    }
                     if ui.button("Открыть GitHub Releases").clicked() {
-                        choice = Choice::GitHub;
+                        choice = Choice::Download;
                     }
                     if ui.button("Закрыть").clicked() {
                         choice = Choice::Close;
@@ -138,10 +134,6 @@ pub(super) fn update_dialog(app: &mut App, ctx: &egui::Context) {
             match modal.inner {
                 Choice::Download => {
                     crate::utils::open_url_as_user(crate::update::DOWNLOAD_PAGE_URL);
-                    app.app_update = Update::Idle;
-                }
-                Choice::GitHub => {
-                    crate::utils::open_url_as_user(crate::update::RELEASES_LATEST_URL);
                     app.app_update = Update::Idle;
                 }
                 Choice::Close => {
