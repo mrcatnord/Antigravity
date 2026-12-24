@@ -435,7 +435,7 @@ pub struct DnsOutcome {
 /// Detects NRPT rules owned by other software that overlap our namespaces.
 /// This function is deliberately read-only: it never changes or deletes a
 /// rule that this application does not own.
-fn detect_conflicting_rules(namespaces: &[&str]) -> Vec<String> {
+fn detect_conflicting_rules(namespaces: &[&str]) -> Result<Vec<String>, String> {
     let cmd = format!(
         "$ours=@({ours}); \
          foreach ($r in @(Get-DnsClientNrptRule -ErrorAction SilentlyContinue | \
@@ -454,10 +454,17 @@ fn detect_conflicting_rules(namespaces: &[&str]) -> Vec<String> {
         ),
         tag = AG_NRPT_TAG
     );
-    match powershell(&cmd) {
-        Some(out) => parse_conflicts(&String::from_utf8_lossy(&out.stdout), namespaces),
-        None => Vec::new(),
+    let out = powershell(&cmd)
+        .ok_or_else(|| "Не удалось проверить существующие DNS NRPT-правила: PowerShell не ответил".to_string())?;
+    if !out.status.success() {
+        let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if detail.is_empty() {
+            "Не удалось проверить существующие DNS NRPT-правила".to_string()
+        } else {
+            format!("Не удалось проверить существующие DNS NRPT-правила: {detail}")
+        });
     }
+    Ok(parse_conflicts(&String::from_utf8_lossy(&out.stdout), namespaces))
 }
 
 /// Picks the `namespace|owner` lines that collide with one of ours.
@@ -586,7 +593,7 @@ pub fn setup_dns_nrpt() -> Result<DnsOutcome, String> {
 
     // Before ours go in: a leftover rule from another tool on the same name wins
     // silently and would make everything below pointless for that name.
-    let taken_over = detect_conflicting_rules(&namespaces);
+    let taken_over = detect_conflicting_rules(&namespaces)?;
     // Never compete with a rule owned by another application. Leave that
     // namespace untouched and report the conflict to the user.
     let conflicting_names: Vec<String> = taken_over
