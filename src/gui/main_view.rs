@@ -887,154 +887,24 @@ fn maybe_auto_activate_free_from_text(app: &mut App, text: &str) -> bool {
 }
 
 fn free_license_block(
-    app: &mut App,
+    _app: &mut App,
     ui: &mut egui::Ui,
-    saved: bool,
-    state: Option<&State>,
+    _saved: bool,
+    _state: Option<&State>,
 ) {
     let colors = theme::palette(ui);
-    let desktop_free = saved && matches!(state, Some(State::On));
-    #[cfg(windows)]
-    let web_free = saved && app.main_view.web.selected() == crate::browser_web::Mode::Free;
-    #[cfg(not(windows))]
-    let web_free = false;
-    let free_active = desktop_free || web_free;
-    let free_rejected = saved && matches!(state, Some(State::Partial(_)));
-    let enabled = !app.is_busy() && app.main_view.saving_proxy.is_none();
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
-        license_header(ui, "FREE", free_active);
+        license_header(ui, "FREE · GROUP PROXY", false);
     });
-    ui.add_space(3.0);
-    if saved && !free_rejected {
-        app.main_view.free_cmd_copied = false;
-        app.main_view.free_manual_activate = false;
-        app.main_view.free_last_auto_key = None;
-        #[cfg(windows)]
-        let paid_in_use = crate::paid::antigravity_enabled()
-            && !(app.paid_activation.checked_once() && !app.paid_activation.eligible());
-        #[cfg(not(windows))]
-        let paid_in_use = false;
-        let (status, color) = if web_free && !desktop_free {
-            ("В браузерах выбран FREE", colors.ok)
-        } else if free_active {
-            ("Лицензия FREE: активна", colors.ok)
-        } else if paid_in_use {
-            ("Не используется: активен PAID", colors.ok)
-        } else if let Some(State::Blocked(note)) = state {
-            (note.as_str(), colors.warn)
-        } else if let Some(State::OffNote(note)) = state {
-            (note.as_str(), colors.muted)
-        } else {
-            ("Лицензия FREE: отключена", colors.muted)
-        };
-        ui.horizontal_wrapped(|ui| {
-            ui.set_min_height(ui.spacing().interact_size.y);
-            if matches!(state, Some(State::On | State::Off)) {
-                let action = if free_active {
-                    "Отключить FREE"
-                } else {
-                    "Включить FREE"
-                };
-                if ui.add_enabled(enabled, egui::Button::new(action)).clicked() {
-                    #[cfg(windows)]
-                    if web_free {
-                        if let Err(error) = crate::browser_web::set_mode(crate::browser_web::Mode::Off) {
-                            app.main_view.proxy_saved = Some((Cap::GroupProxy, Err(error)));
-                            return;
-                        }
-                        app.main_view.web.invalidate();
-                        if !desktop_free {
-                            return;
-                        }
-                    }
-                    app.worker.send(Cmd::Set(Cap::GroupProxy, !free_active));
-                }
-            }
-        });
-        ui.add_space(3.0);
-        ui.add(egui::Label::new(egui::RichText::new(status).size(14.0).color(color)).wrap());
-        return;
-    }
-
-    if free_rejected {
-        ui.colored_label(colors.bad, "Код FREE отклонён");
-        ui.add_space(2.0);
-    }
-
-    let mut enter = false;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        if !app.main_view.free_cmd_copied {
-            if get_free_button(ui, enabled && app.main_view.saving_proxy.is_none())
-                .on_hover_text("Скопировать команду и открыть группу Telegram")
-                .clicked()
-            {
-                let command = format!("/free+{}", crate::hwid::pc_code());
-                if crate::utils::set_clipboard_text(&command) {
-                    app.main_view.free_cmd_copied = true;
-                    if app
-                        .main_view
-                        .proxy_saved
-                        .as_ref()
-                        .is_some_and(|(cap, _)| *cap == Cap::GroupProxy)
-                    {
-                        app.main_view.proxy_saved = None;
-                    }
-                    crate::utils::open_url_as_user(TELEGRAM_KEYS_URL);
-                } else {
-                    ui.ctx().copy_text(command);
-                    app.main_view.free_manual_activate = true;
-                    app.main_view.proxy_saved = Some((
-                        Cap::GroupProxy,
-                        Err("Не удалось скопировать команду в буфер обмена".into()),
-                    ));
-                }
-            }
-        } else if ui
-            .add_enabled(enabled, egui::Button::new("Открыть Telegram"))
-            .on_hover_text("Открыть Telegram-группу и отправить скопированную команду боту")
-            .clicked()
-        {
-            let command = format!("/free+{}", crate::hwid::pc_code());
-            let should_recopy = crate::utils::clipboard_text().as_deref().is_none_or(|clip| {
-                clip.trim() != command && crate::group_key::looks_like_key(clip).is_none()
-            });
-            if should_recopy {
-                let _ = crate::utils::set_clipboard_text(&command);
-            }
-            crate::utils::open_url_as_user(TELEGRAM_KEYS_URL);
-        }
-        if app.main_view.free_manual_activate {
-            let field = egui::TextEdit::singleline(&mut app.group_key_input)
-                .hint_text("вставьте код из ТГ")
-                .desired_width(ui.available_width().max(100.0))
-                .margin(egui::Margin::symmetric(7, 3))
-                .background_color(colors.sunken);
-            let response = ui
-                .add_enabled(enabled, field)
-                .on_hover_text("Вставьте код из Telegram. Правый клик — вставить из буфера");
-            if response.secondary_clicked() && enabled {
-                if let Some(text) = crate::utils::clipboard_text() {
-                    app.group_key_input = text.trim().to_string();
-                }
-            }
-            reject_bot_command_if_present(app);
-            enter =
-                response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-        }
-    });
-    if app.main_view.free_manual_activate {
-        ui.add_space(3.0);
-        let can_activate = enabled && !app.group_key_input.trim().is_empty();
-        let clicked = ui
-            .add_enabled(can_activate, egui::Button::new("Активировать лицензию"))
-            .clicked();
-        if clicked || (can_activate && enter) {
-            let text = app.group_key_input.trim().to_string();
-            submit_group_key(app, text);
-        }
-    }
+    ui.add_space(4.0);
+    ui.label(
+        egui::RichText::new(
+            "Групповой прокси и активация через Telegram отключены в clean-build.              Встроенный обход Antigravity/Gemini через DNS и локальный прокси работает отдельно.",
+        )
+        .size(12.5)
+        .color(colors.muted),
+    );
 }
 
 fn get_free_button(ui: &mut egui::Ui, enabled: bool) -> egui::Response {
