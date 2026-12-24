@@ -106,6 +106,11 @@ if ($enable) {{
     if (!(Test-Path -LiteralPath $app -PathType Leaf)) {{ return }}
 }}
 function Apply-Shortcut([string]$path) {{
+    $enable = $script:enable
+    $flag = $script:flag
+    $helper = $script:helper
+    $source = $script:source
+    $app = $script:app
 {SHORTCUT_SCRIPT}
 }}
 foreach ($folder in @('Programs', 'Desktop')) {{
@@ -682,9 +687,9 @@ $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
 $expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).TrimEnd('\\');
 $enable=$true;
-function Apply-Shortcut([string]$path) {{ {SHORTCUT_SCRIPT} }}
+function Apply-Shortcut([string]$path, [bool]$enabled) {{ $enable=$enabled; $flag=$script:flag; $helper=$script:helper; $source=$script:source; $app=$script:app; {SHORTCUT_SCRIPT} }}
 $shortcutExistsBefore = Test-Path -LiteralPath $path -PathType Leaf;
-Apply-Shortcut $path
+Apply-Shortcut $path $true
 $helperExistsAfter = Test-Path -LiteralPath $helper -PathType Leaf;
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
@@ -697,10 +702,10 @@ if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::Or
     throw "Link metadata mismatch: target='$actualTarget' expected='$expectedTarget'; arguments='$($link.Arguments)' expected='$expectedArguments'; workingDirectory='$actualWorkingDirectory' expected='$expectedWorkingDirectory'; shortcutExistsBefore=$shortcutExistsBefore; helperExistsAfter=$helperExistsAfter"
 }}
 [IO.File]::WriteAllText($source, 'second');
-Apply-Shortcut $path
+Apply-Shortcut $path $true
 if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not replaced' }}
 $enable=$false;
-Apply-Shortcut $path
+Apply-Shortcut $path $false
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
 $actualTarget = [IO.Path]::GetFullPath($link.TargetPath);
