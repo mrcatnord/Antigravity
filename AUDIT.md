@@ -112,3 +112,8 @@ This is an initial static review of the public source tree and selected call pat
 ## Release gate
 
 Do not label any build “safe” or “audited” until runtime network behavior, filesystem/registry/task changes, installer behavior, dependency provenance, and update verification have all been tested and documented.
+
+
+## CI validation branch
+
+- This branch exists only to request a pull-request CI run against the current clean-build source. It is not intended to be merged; `clean-build` remains the working branch.
