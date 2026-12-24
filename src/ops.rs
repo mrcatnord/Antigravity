@@ -1529,13 +1529,15 @@ fn settle_telemetry_defaults_for(settings: &mut Settings, claude_installed: bool
     if settings.telemetry_claude_init != crate::settings::TelemetryInit::Unsettled {
         return false;
     }
-    if claude_installed {
-        settings.telemetry_disable_claude = true;
-        settings.telemetry_claude_init = crate::settings::TelemetryInit::Settled;
+
+    // Never change another application's telemetry settings merely because it
+    // is installed. A saved true value is an existing user opt-in and remains
+    // respected; otherwise only record whether Claude was present at first run.
+    settings.telemetry_claude_init = if claude_installed || settings.telemetry_disable_claude {
+        crate::settings::TelemetryInit::Settled
     } else {
-        settings.telemetry_disable_claude = false;
-        settings.telemetry_claude_init = crate::settings::TelemetryInit::AbsentAtInit;
-    }
+        crate::settings::TelemetryInit::AbsentAtInit
+    };
     true
 }
 
@@ -3747,17 +3749,17 @@ mod tests {
     }
 
     #[test]
-    fn settle_telemetry_defaults_enables_only_when_claude_installed() {
+    fn settle_telemetry_defaults_never_changes_claude_without_opt_in() {
         let mut s_present = Settings::default();
         assert!(settle_telemetry_defaults_for(&mut s_present, true));
-        assert!(s_present.telemetry_disable_claude);
+        assert!(!s_present.telemetry_disable_claude);
         assert_eq!(
             s_present.telemetry_claude_init,
             crate::settings::TelemetryInit::Settled
         );
         // Subsequent runs (e.g. app updates) never change settled state.
         assert!(!settle_telemetry_defaults_for(&mut s_present, false));
-        assert!(s_present.telemetry_disable_claude);
+        assert!(!s_present.telemetry_disable_claude);
 
         let mut s_absent = Settings::default();
         assert!(settle_telemetry_defaults_for(&mut s_absent, false));
@@ -3766,10 +3768,19 @@ mod tests {
             s_absent.telemetry_claude_init,
             crate::settings::TelemetryInit::AbsentAtInit
         );
-        // Already settled as AbsentAtInit: must stay false and offer instead of flipping on.
+        // A later Claude install may show an offer, but must not silently enable it.
         assert!(!settle_telemetry_defaults_for(&mut s_absent, true));
         assert!(!s_absent.telemetry_disable_claude);
         assert!(s_absent.should_offer_claude_telemetry(true));
+
+        let mut opted_in = Settings::default();
+        opted_in.telemetry_disable_claude = true;
+        assert!(settle_telemetry_defaults_for(&mut opted_in, true));
+        assert!(opted_in.telemetry_disable_claude);
+        assert_eq!(
+            opted_in.telemetry_claude_init,
+            crate::settings::TelemetryInit::Settled
+        );
     }
 
     #[test]
