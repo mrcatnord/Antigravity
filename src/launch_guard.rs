@@ -675,6 +675,7 @@ $source=Join-Path $dir 'ag_dns.exe'; $path=Join-Path $dir 'Antigravity.lnk';
 $shell=New-Object -ComObject WScript.Shell;
 $link=$shell.CreateShortcut($path);
 $link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
+$link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
 $enable=$true;
 & {{ {SHORTCUT_SCRIPT} }}
