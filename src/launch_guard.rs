@@ -105,21 +105,17 @@ if ($enable) {{
     $app = Join-Path $install.InstallLocation 'Antigravity.exe';
     if (!(Test-Path -LiteralPath $app -PathType Leaf)) {{ return }}
 }}
-function Apply-Shortcut([string]$path) {{
-    $enable = $script:enable
-    $flag = $script:flag
-    $helper = $script:helper
-    $source = $script:source
-    $app = $script:app
+function Apply-Shortcut([string]$path, [bool]$enabled, [string]$flag, [string]$helper, [string]$source, [string]$app) {{
+    $enable = $enabled
 {SHORTCUT_SCRIPT}
 }}
 foreach ($folder in @('Programs', 'Desktop')) {{
     $dir = [Environment]::GetFolderPath($folder)
-    if ($dir) {{ Apply-Shortcut (Join-Path $dir 'Antigravity.lnk') }}
+    if ($dir) {{ Apply-Shortcut (Join-Path $dir 'Antigravity.lnk') $enable $flag $helper $source $app }}
 }}
 if ($env:APPDATA) {{
     $tb = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Antigravity.lnk'
-    Apply-Shortcut $tb
+    Apply-Shortcut $tb $enable $flag $helper $source $app
 }}"#,
         helper = quote(&shortcut_helper()),
         source = quote(&crate::background::installed_exe()),
@@ -687,9 +683,9 @@ $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
 $expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).TrimEnd('\\');
 $enable=$true;
-function Apply-Shortcut([string]$path, [bool]$enabled) {{ $enable=$enabled; $flag=$script:flag; $helper=$script:helper; $source=$script:source; $app=$script:app; {SHORTCUT_SCRIPT} }}
+function Apply-Shortcut([string]$path, [bool]$enabled, [string]$flag, [string]$helper, [string]$source, [string]$app) {{ $enable=$enabled; {SHORTCUT_SCRIPT} }}
 $shortcutExistsBefore = Test-Path -LiteralPath $path -PathType Leaf;
-Apply-Shortcut $path $true
+Apply-Shortcut $path $true $flag $helper $source $app
 $helperExistsAfter = Test-Path -LiteralPath $helper -PathType Leaf;
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
@@ -702,10 +698,10 @@ if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::Or
     throw "Link metadata mismatch: target='$actualTarget' expected='$expectedTarget'; arguments='$($link.Arguments)' expected='$expectedArguments'; workingDirectory='$actualWorkingDirectory' expected='$expectedWorkingDirectory'; shortcutExistsBefore=$shortcutExistsBefore; helperExistsAfter=$helperExistsAfter"
 }}
 [IO.File]::WriteAllText($source, 'second');
-Apply-Shortcut $path $true
+Apply-Shortcut $path $true $flag $helper $source $app
 if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not replaced' }}
 $enable=$false;
-Apply-Shortcut $path $false
+Apply-Shortcut $path $false $flag $helper $source $app
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
 $actualTarget = [IO.Path]::GetFullPath($link.TargetPath);
