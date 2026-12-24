@@ -30,6 +30,7 @@ pub fn shortcut_helper() -> PathBuf {
 // The Desktop NSIS install owns a per-user Antigravity.lnk and sets KeepShortcuts.
 // Only opt in an uncustomized target and keep the link's icon and other metadata.
 const SHORTCUT_SCRIPT: &str = r#"
+if (-not ("AGUnlockerPath" -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Text;
@@ -47,7 +48,8 @@ public static class AGUnlockerPath {
     }
 }
 '@ | Out-Null
-function Get-ShortcutPath([string]$path) { [AGUnlockerPath]::Long($path) }
+}
+function Get-ShortcutPathfunction Get-ShortcutPath([string]$path) { [AGUnlockerPath]::Long($path) }
 function Get-LauncherDigest($file) {
     $stream = [IO.File]::Open($file, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
     $sha = [Security.Cryptography.SHA256]::Create()
