@@ -16,8 +16,8 @@ This is an initial static review of the public source tree and selected call pat
 | Windows background tasks | `src/background.rs` registers logon-triggered Scheduled Tasks for the DNS forwarder and watchdog; it also has registry Run-key fallback logic. | Persistent system changes. Keep disabled until the user explicitly enables the relevant capability; make install/remove behavior visible and reversible. |
 | Clipboard | `src/gui/main_view.rs` previously polled clipboard text every 800 ms while FREE activation was active. Commit `885a0b0` removes that automatic polling and its timer state. Explicit user-triggered clipboard actions remain for now. | Unnecessary background access. Remove periodic polling/auto-activation; retain explicit user-initiated paste only. |
 | Claude telemetry | `src/telemetry.rs` edits Claude Code/Desktop settings, registry/policy state and local telemetry queues; `src/ops.rs` can invoke it from saved settings. | Out of scope for a Gemini/Antigravity-only Windows client. Remove Claude telemetry integration rather than silently changing another application's state. |
-| HWID / group access | `src/hwid.rs`, `src/group_key.rs`, and `src/group.rs` derive a device code and use it in group proxy authorization. | Remove with group proxy and group-key functionality; do not keep device fingerprinting in the minimal client. |
-| Group / PAID modules | `src/group.rs`, `src/paid*.rs`, `src/group_key.rs`, and related UI contain remote group proxy, paid service routing and licensing flows. | Remove from the intended FREE-only build. Do not bypass third-party service subscriptions or licensing. |
+| HWID / group access | Group Proxy uses `src/hwid.rs`, `src/group_key.rs`, and `src/group.rs` for group authorization. `src/paid.rs` also uses the device code to protect the locally stored PAID device credential, so HWID is not exclusively a Group Proxy dependency. | Remove Group Proxy authorization without breaking PAID device binding. Reassess whether PAID device identity can be replaced with a less identifying local key before removing HWID entirely. |
+| Group / PAID modules | Group Proxy is a separate retired feature, but `src/group.rs` also supplies generic tunnel traits and TLS-pump helpers used by PAID service routing. `src/paid*.rs` implement the licensed Claude/ChatGPT and related service routes. | Remove Group Proxy UI, keys and authorization while preserving the licensed service integrations required for Gemini, Claude and ChatGPT. Never bypass third-party service subscriptions or licensing. |
 | Relay / private build inputs | `build.rs` no longer enables private relay/exit modules. A follow-up cleanup removes the `.group` file read and secret-baking path, writes only zeroed/empty compatibility constants for the retired group parser, and reports relay/exit/group as disabled. | No local `.group` credential is read or embedded by the build script. Legacy parser code remains in the source tree and must still be removed after its call sites are migrated. |
 | DNS provider | `src/resolvers.rs` includes DNS-over-HTTPS to `dns.dns-ai.ru` and refreshes endpoint data from the upstream author's GitHub repository. | External DNS provider sees queried hostnames and the client's resolver connection IP. Make provider choice explicit, disclose endpoints, and do not silently depend on the upstream author's endpoint feed. |
 | Updates | `src/update.rs` checks upstream `confeden/Antigravity` releases and `nova.gratis` mirror URLs. | Replace with this project's own release source; require HTTPS, strict host allow-listing, size limits and SHA-256/signature verification. No automatic execution of unverified downloads. |
@@ -52,12 +52,13 @@ This is an initial static review of the public source tree and selected call pat
 
 1. Map module references and feature dependencies before deleting code.
 2. [Completed] Make NRPT conflict detection read-only and skip conflicting names; remove automatic clipboard polling; disable private relay/exit build hooks.
-3. [Completed, runtime isolation] Disable Group Proxy activation and routing; reject group-key submission. Group implementation and HWID source are still present and will be removed only after remaining references are migrated.
-4. Remove group/PAID/Claude features in small commits.
-5. Disable persistence by default and add explicit enable/disable + rollback.
-6. Replace upstream update endpoints and DNS endpoint feed.
-7. Run formatting, unit tests, dependency/license checks and Windows x64 CI.
-8. Test only in a disposable Windows 11 VM; verify DNS, proxy, uninstall and rollback with packet capture and before/after system-state snapshots.
+3. [Completed, runtime isolation] Disable Group Proxy activation and routing; reject group-key submission.
+4. [In progress] Discard legacy Group Proxy credentials during settings migration. Keep the shared tunnel implementation while PAID routes depend on its transport helpers.
+5. Remove the obsolete Group Proxy UI and authorization call paths without removing licensed Claude/ChatGPT integrations or their device-binding checks.
+6. Disable persistence by default and add explicit enable/disable + rollback.
+7. Replace upstream update endpoints and DNS endpoint feed.
+8. Run formatting, unit tests, dependency/license checks and Windows x64 CI.
+9. Test only in a disposable Windows 11 VM; verify DNS, proxy, uninstall and rollback with packet capture and before/after system-state snapshots.
 
 
 ## Build hygiene update
@@ -67,6 +68,13 @@ This is an initial static review of the public source tree and selected call pat
 - The build now emits empty GROUP_* compatibility constants; it does not read .group and does not embed a group credential.
 - Added .github/workflows/windows.yml for Windows x64 cargo check --all-targets, cargo test --all-targets, release build and artifact upload. No workflow run has been observed yet; CI status and successful compilation are therefore still unverified.
 - HWID is not removed yet: active source references remain in the legacy group authorization path and PAID device protection. Removing hwid.rs before those modules/call sites are retired would break compilation or alter the remaining licensing flow.
+
+
+## Legacy Group Proxy settings migration
+
+- `Settings::parse` now discards the old `group_key`, `group_key_at`, and `group_proxy` values. A stale key is no longer restored into the UI or live settings after an upgrade; a subsequent settings save omits the empty key.
+- `group_proxy_configured()` and the settings accessor now report no configured Group Proxy key.
+- `src/group.rs` is not safe to delete wholesale: PAID transport code reuses its generic `TunnelClient` and TLS-pump helpers. `src/paid.rs` also uses HWID for local PAID device-credential protection, so HWID removal requires a separate design decision.
 
 ## Release gate
 
