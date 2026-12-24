@@ -1,0 +1,43 @@
+name: Windows CI
+
+on:
+  push:
+    branches:
+      - clean-build
+  pull_request:
+    branches:
+      - clean-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check all targets
+        run: cargo check --all-targets
+
+      - name: Run tests
+        run: cargo test --all-targets
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-build-windows-x64
+          path: target/release/ag_unlocker.exe
+          if-no-files-found: error
+          retention-days: 7
