@@ -234,7 +234,14 @@ impl Default for Settings {
 impl Settings {
     pub fn load() -> Self {
         match read() {
-            Read::Parsed(s) => s,
+            Read::Parsed(s, migrated_group_data) => {
+                if migrated_group_data {
+                    // Best-effort removal of a retired Group Proxy credential
+                    // from disk, not only from the in-memory settings object.
+                    let _ = s.save();
+                }
+                s
+            }
             Read::Missing => Self::default(),
             Read::Broken => Self::unreadable(),
         }
@@ -320,7 +327,7 @@ impl Settings {
 /// and the defaults are right for it; a file that does not parse is usually one
 /// caught mid-write by another process, and the defaults say "patch" (D27).
 enum Read {
-    Parsed(Settings),
+    Parsed(Settings, bool),
     Missing,
     Broken,
 }
@@ -330,7 +337,26 @@ fn read() -> Read {
         return Read::Missing;
     };
     match std::fs::read_to_string(path) {
-        Ok(text) => parse(&text).map_or(Read::Broken, Read::Parsed),
+        Ok(text) => {
+            let migrated_group_data = serde_json::from_str::<serde_json::Value>(
+                text.trim_start_matches('\u{feff}'),
+            )
+            .ok()
+            .is_some_and(|value| {
+                value
+                    .get("group_key")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|key| !key.trim().is_empty())
+                    || value.get("group_proxy").and_then(serde_json::Value::as_bool) == Some(true)
+                    || value
+                        .get("group_key_at")
+                        .and_then(serde_json::Value::as_u64)
+                        .is_some_and(|timestamp| timestamp > 0)
+            });
+            parse(&text).map_or(Read::Broken, |settings| {
+                Read::Parsed(settings, migrated_group_data)
+            })
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Read::Missing,
         Err(_) => Read::Broken,
     }
