@@ -437,12 +437,17 @@ pub struct DnsOutcome {
 /// rule that this application does not own.
 fn detect_conflicting_rules(namespaces: &[&str]) -> Result<Vec<String>, String> {
     let cmd = format!(
-        "$ours=@({ours}); \
-         foreach ($r in @(Get-DnsClientNrptRule -ErrorAction SilentlyContinue | \
-             Where-Object {{ $_.Comment -ne '{tag}' }})) {{ \
-           foreach ($n in $r.Namespace) {{ \
-             $k=$n.Trim().TrimEnd('.').ToLower(); \
-             if ($ours -contains $k) {{ '{{0}}|{{1}}' -f $n, $r.Comment }} }} }}",
+        "$ErrorActionPreference='Stop'; \
+         try {{ \
+           if (-not (Get-Command Get-DnsClientNrptRule -ErrorAction SilentlyContinue)) {{ \
+             throw 'Get-DnsClientNrptRule is unavailable' }}; \
+           $rules=Get-DnsClientNrptRule -ErrorAction Stop; \
+           $ours=@({ours}); \
+           foreach ($r in @($rules | Where-Object {{ $_.Comment -ne '{tag}' }})) {{ \
+             foreach ($n in $r.Namespace) {{ \
+               $k=$n.Trim().TrimEnd('.').ToLower(); \
+               if ($ours -contains $k) {{ '{{0}}|{{1}}' -f $n, $r.Comment }} }} }} \
+         }} catch {{ [Console]::Error.WriteLine($_.Exception.Message); exit 1 }}",
         ours = ps_string_list(
             &namespaces
                 .iter()
