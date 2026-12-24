@@ -90,6 +90,13 @@ This is an initial static review of the public source tree and selected call pat
 - Fresh settings now leave automatic patching, DNS rule changes and local proxy routing off. These capabilities require an explicit user action before they can alter installed applications or network behavior.
 - Existing saved preferences are preserved when present; only missing fields in older settings files inherit the safer defaults. The auto-patch preference test now opts in explicitly when it needs to test the enabled case.
 
+
+## Update channel isolation
+
+- The update checker now queries GitHub Releases for `mrcatnord/Antigravity` only. It no longer fetches `nova.gratis` manifests or uses cached mirror release metadata as an update source.
+- The download-page link and GitHub API / latest-release fallback now point to this fork. Existing upstream mirror cache entries are ignored and cleared in memory.
+- Until this fork publishes its own signed/verified release assets, the updater will not offer an upstream publisher's executable. The DNS-AI endpoint feed remains a separate runtime dependency and is still fetched from the upstream DNS-AI repository over HTTPS; it is not an executable update source.
+
 ## Release gate
 
 Do not label any build “safe” or “audited” until runtime network behavior, filesystem/registry/task changes, installer behavior, dependency provenance, and update verification have all been tested and documented.
