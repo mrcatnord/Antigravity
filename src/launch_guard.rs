@@ -680,18 +680,21 @@ $link=$shell.CreateShortcut($path);
 $link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
 $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
+$expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).TrimEnd('\\');
 $enable=$true;
 & {{ {SHORTCUT_SCRIPT} }}
 $link=$shell.CreateShortcut($path);
+$actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
 if ($link.TargetPath -ne $helper -or $link.Arguments -ne ($flag + ' "' + $app + '"') -or
-    $link.WorkingDirectory -ne $originalWorkingDirectory) {{ throw 'Link metadata: working directory changed' }}
+    $actualWorkingDirectory -ine $expectedWorkingDirectory) {{ throw "Link metadata: working directory changed (expected '$expectedWorkingDirectory', got '$actualWorkingDirectory')" }}
 [IO.File]::WriteAllText($source, 'second');
 & {{ {SHORTCUT_SCRIPT} }}
 if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not replaced' }}
 $enable=$false;
 & {{ {SHORTCUT_SCRIPT} }}
 $link=$shell.CreateShortcut($path);
-if ($link.TargetPath -ne $app -or $link.Arguments -or $link.WorkingDirectory -ne $originalWorkingDirectory) {{ throw 'Restore failed: working directory changed' }}
+$actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
+if ($link.TargetPath -ne $app -or $link.Arguments -or $actualWorkingDirectory -ine $expectedWorkingDirectory) {{ throw "Restore failed: working directory changed (expected '$expectedWorkingDirectory', got '$actualWorkingDirectory')" }}
 "#,
             dir.display().to_string().replace('\'', "''"),
         );
