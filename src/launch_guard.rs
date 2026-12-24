@@ -49,7 +49,6 @@ public static class AGUnlockerPath {
 }
 '@ | Out-Null
 }
-function Get-ShortcutPath([string]$path) { [AGUnlockerPath]::Long($path) }
 function Get-LauncherDigest($file) {
     $stream = [IO.File]::Open($file, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -60,7 +59,7 @@ if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return }
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
 $workingDirectory = $link.WorkingDirectory
 if (!$enable) {
-    if ((Get-ShortcutPath $link.TargetPath) -ine (Get-ShortcutPath $helper)) { return }
+    if (([AGUnlockerPath]::Long($link.TargetPath)) -ine ([AGUnlockerPath]::Long($helper))) { return }
     if ($link.Arguments -notmatch ('^' + [regex]::Escape($flag) + ' "([^"]+)"$')) {
         throw 'Unexpected arguments on the Unlocker launch shortcut'
     }
@@ -70,10 +69,10 @@ if (!$enable) {
     $link.Save()
     return
 }
-if ((Get-ShortcutPath $link.TargetPath) -ieq (Get-ShortcutPath $helper) -and $link.Arguments -ne ($flag + ' "' + $app + '"')) {
+if (([AGUnlockerPath]::Long($link.TargetPath)) -ieq ([AGUnlockerPath]::Long($helper)) -and $link.Arguments -ne ($flag + ' "' + $app + '"')) {
     throw 'Unexpected arguments on the Unlocker launch shortcut'
 }
-if ((Get-ShortcutPath $link.TargetPath) -ine (Get-ShortcutPath $helper) -and ((Get-ShortcutPath $link.TargetPath) -ine (Get-ShortcutPath $app) -or $link.Arguments)) { return }
+if (([AGUnlockerPath]::Long($link.TargetPath)) -ine ([AGUnlockerPath]::Long($helper)) -and (([AGUnlockerPath]::Long($link.TargetPath)) -ine ([AGUnlockerPath]::Long($app)) -or $link.Arguments)) { return }
 if (!(Test-Path -LiteralPath $helper -PathType Leaf) -or
     (Get-LauncherDigest $helper) -cne (Get-LauncherDigest $source)) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($helper))
@@ -86,7 +85,7 @@ if (!(Test-Path -LiteralPath $helper -PathType Leaf) -or
         if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
     }
 }
-if ((Get-ShortcutPath $link.TargetPath) -ieq (Get-ShortcutPath $helper)) { return }
+if (([AGUnlockerPath]::Long($link.TargetPath)) -ieq ([AGUnlockerPath]::Long($helper))) { return }
 if ($link.IconLocation -eq ',0') { $link.IconLocation = $app + ',0' }
 $link.TargetPath = $helper
 $link.Arguments = $flag + ' "' + $app + '"'
@@ -701,16 +700,16 @@ $link=$shell.CreateShortcut($path);
 $link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
 $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
-$expectedWorkingDirectory = (Get-ShortcutPath $originalWorkingDirectory).TrimEnd('\\');
+$expectedWorkingDirectory = [AGUnlockerPath]::Long($originalWorkingDirectory).TrimEnd('\\');
 $enable=$true;
 function Apply-Shortcut([string]$path, [bool]$enabled, [string]$flag, [string]$helper, [string]$source, [string]$app) {{ $enable=$enabled; Write-Output "DEBUG path=$path enable=$enable flag=$flag helper=$helper source=$source app=$app"; {SHORTCUT_SCRIPT} }}
 $shortcutExistsBefore = Test-Path -LiteralPath $path -PathType Leaf;
 Apply-Shortcut $path $true $flag $helper $source $app
 $helperExistsAfter = Test-Path -LiteralPath $helper -PathType Leaf;
 $link=$shell.CreateShortcut($path);
-$actualWorkingDirectory = (Get-ShortcutPath $link.WorkingDirectory).TrimEnd('\\');
-$actualTarget = Get-ShortcutPath $link.TargetPath;
-$expectedTarget = Get-ShortcutPath $helper;
+$actualWorkingDirectory = [AGUnlockerPath]::Long($link.WorkingDirectory).TrimEnd('\\');
+$actualTarget = [AGUnlockerPath]::Long($link.TargetPath);
+$expectedTarget = [AGUnlockerPath]::Long($helper);
 $expectedArguments = $flag + ' "' + $app + '"';
 if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::OrdinalIgnoreCase) -or
     -not [string]::Equals($link.Arguments, $expectedArguments, [StringComparison]::Ordinal) -or
@@ -725,7 +724,7 @@ Apply-Shortcut $path $false $flag $helper $source $app
 $link=$shell.CreateShortcut($path);
 $actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
 $actualTarget = [IO.Path]::GetFullPath($link.TargetPath);
-$expectedTarget = Get-ShortcutPath $app;
+$expectedTarget = [AGUnlockerPath]::Long($app);
 if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::OrdinalIgnoreCase) -or
     $link.Arguments -or
     -not [string]::Equals($actualWorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)) {{
