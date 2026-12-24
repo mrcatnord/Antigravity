@@ -706,7 +706,7 @@ if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::Or
     $link.Arguments -or
     -not [string]::Equals($actualWorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)) {{
     throw "Restore mismatch: target='$actualTarget' expected='$expectedTarget'; arguments='$($link.Arguments)'; workingDirectory='$actualWorkingDirectory' expected='$expectedWorkingDirectory'"
-}
+}}
 "#,
             dir.display().to_string().replace('\'', "''"),
         );
