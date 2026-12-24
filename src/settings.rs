@@ -61,7 +61,7 @@ pub struct Settings {
     /// from an in-memory `Settings` the watchdog never sees.
     pub auto_patch: bool,
 
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub group_key: String,
 
     // Preserve saved keys in existing settings for users who run an older build.
@@ -284,7 +284,7 @@ impl Settings {
     }
 
     pub fn group_proxy_configured(&self) -> bool {
-        !self.group_key.trim().is_empty()
+        false
     }
 
     /// Group Proxy is retired in clean-build. Retain the serialized fields only
@@ -351,7 +351,6 @@ fn parse(text: &str) -> Option<Settings> {
     let value: serde_json::Value =
         serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
     let unrecorded = value.get("patch_declined").is_none();
-    let group_unrecorded = value.get("group_proxy").is_none();
     let tel_init_missing = value.get("telemetry_claude_init").is_none();
     let tel_explicit_off = value
         .get("telemetry_disable_claude")
@@ -362,9 +361,13 @@ fn parse(text: &str) -> Option<Settings> {
         s.patch_declined = !s.client_patch;
         s.decline_unrecorded = true;
     }
-    if group_unrecorded || !s.group_proxy_configured() {
-        s.group_proxy = s.group_proxy_configured();
-    }
+    // Group Proxy is retired. Drop legacy credentials during migration so an
+    // old settings.json cannot keep a dormant group key in memory or expose it
+    // again through the GUI. The serialized fields remain accepted for older
+    // files, but are never restored into the live settings object.
+    s.group_key.clear();
+    s.group_key_at = 0;
+    s.group_proxy = false;
     if tel_init_missing && tel_explicit_off {
         s.telemetry_claude_init = TelemetryInit::Settled;
     }
@@ -564,7 +567,7 @@ pub fn own_proxy_first() -> bool {
 }
 
 pub fn group_key() -> String {
-    cached().group_key.clone()
+    String::new()
 }
 
 pub fn debug_route() -> String {
@@ -612,15 +615,13 @@ mod tests {
     }
 
     #[test]
-    fn legacy_group_switch_requires_a_code_and_keeps_explicit_opt_out() {
-        let empty = parse(r#"{"group_proxy":true,"group_key":" "}"#).unwrap();
-        assert!(!empty.group_proxy);
-        assert!(!empty.group_proxy_wanted());
-        let enabled = parse(r#"{"group_proxy":true,"group_key":"saved"}"#).unwrap();
-        assert!(enabled.group_proxy_wanted());
-        let disabled = parse(r#"{"group_proxy":false,"group_key":"saved"}"#).unwrap();
-        assert!(disabled.group_proxy_configured());
-        assert!(!disabled.group_proxy_wanted());
+    fn legacy_group_credentials_are_discarded() {
+        let migrated = parse(r#"{"group_proxy":true,"group_key":"legacy-secret","group_key_at":123}"#).unwrap();
+        assert!(!migrated.group_proxy);
+        assert!(!migrated.group_proxy_wanted());
+        assert!(!migrated.group_proxy_configured());
+        assert!(migrated.group_key.is_empty());
+        assert_eq!(migrated.group_key_at, 0);
     }
 
     /// G38 under D27: switching the patch off keeps it off, whatever auto-patch
