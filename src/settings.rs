@@ -481,7 +481,7 @@ fn cached_from_disk() -> Settings {
         }
     }
     let fresh = match read() {
-        Read::Parsed(s) => s,
+        Read::Parsed(s, _) => s,
         Read::Missing => Settings::default(),
         // Damaged, or held by something mid-write. Keep serving what was last
         // read - or, with nothing read yet, the defaults minus the one that
