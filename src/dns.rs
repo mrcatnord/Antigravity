@@ -587,6 +587,13 @@ pub fn setup_dns_nrpt() -> Result<DnsOutcome, String> {
     // Before ours go in: a leftover rule from another tool on the same name wins
     // silently and would make everything below pointless for that name.
     let taken_over = detect_conflicting_rules(&namespaces);
+    // Never compete with a rule owned by another application. Leave that
+    // namespace untouched and report the conflict to the user.
+    let conflicting_names: Vec<String> = taken_over
+        .iter()
+        .filter_map(|entry| entry.split_once(" (").map(|(name, _)| name.to_lowercase()))
+        .collect();
+    namespaces.retain(|name| !conflicting_names.iter().any(|conflict| conflict == &name.to_lowercase()));
 
     // Each name gets its own rule with its own nameserver list, because which
     // providers substitute a name differs per name (some providers return
@@ -733,7 +740,7 @@ pub fn outcome_note(o: &DnsOutcome) -> Option<String> {
 
     if !o.taken_over.is_empty() {
         lines.push(format!(
-            "  Забраны правила DNS у другой программы (мешали патчу):\n  {}",
+            "  Обнаружен конфликт с DNS-правилами другой программы. Эти имена пропущены; чужие правила не изменялись:\n  {}",
             o.taken_over.join("\n  ")
         ));
     }
