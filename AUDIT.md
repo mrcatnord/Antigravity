@@ -93,7 +93,7 @@ This is an initial static review of the public source tree and selected call pat
 
 ## Update channel isolation
 
-- The update checker now queries GitHub Releases for `mrcatnord/Antigravity` only. It no longer fetches `nova.gratis` manifests or uses cached mirror release metadata as an update source.
+- The update checker now queries GitHub Releases for `mrcatnord/Antigravity` only. The Nova manifest network fetcher was removed; old Nova release cache entries are discarded. The legacy manifest parser remains test-only.
 - The download-page link and GitHub API / latest-release fallback now point to this fork. Existing upstream mirror cache entries are ignored and cleared in memory.
 - Until this fork publishes its own signed/verified release assets, the updater will not offer an upstream publisher's executable. The DNS-AI endpoint feed remains a separate runtime dependency and is still fetched from the upstream DNS-AI repository over HTTPS; it is not an executable update source.
 
