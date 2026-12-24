@@ -82,7 +82,7 @@ This is an initial static review of the public source tree and selected call pat
 - The first Windows `cargo check --all-targets` passed. The first test run executed 755 tests: 708 passed, 43 were ignored, and 4 failed. One failure was the now-retired Group Proxy settings expectation; the other failures exposed brittle Windows test assumptions (CRLF normalization in a fixture and optional `.lnk` description metadata).
 - Updated the settings migration test and Group Proxy license UI to reflect that Group Proxy activation through Telegram is unavailable in clean-build. The ordinary DNS/local-proxy path remains separate.
 - Normalized the PAID bootstrap CRLF fixture before converting it, and stopped requiring Windows Shell to preserve optional shortcut description metadata in the launch-guard test.
-- A fresh Windows CI run was queued after these test fixes. Its result is not yet known; do not treat the earlier failed run as a pass.
+- Windows CI run `51627291571` on the next revision passed `cargo check --all-targets` and ran 710 tests successfully, but one Windows shortcut test failed because it compared the Shell COM-normalized working directory against the original path string. The test now captures the working-directory value returned by COM before retargeting and verifies that exact value is preserved through retarget and restore. This is a test-fixture correction, not a change to shortcut runtime behavior. A new CI run on the corrected commit is still required; do not treat this as a pass.
 
 
 ## First-run defaults
