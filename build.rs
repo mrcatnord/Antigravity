@@ -21,45 +21,6 @@ fn const_from_canary_rs(src: &str, name: &str) -> String {
     rest[..end].to_string()
 }
 
-/// Bakes `plain` into `OUT_DIR/<out_name>` as an AES-256-GCM blob under the
-/// given const prefix, with a key and nonce drawn fresh for this build.
-///
-/// Two private things need exactly this treatment - the relay credential and the
-/// built-in exit list - and a second copy of the cipher setup is a second place
-/// to get it wrong. Neither the key nor the plaintext is in any committed source;
-/// the honest ceiling is unchanged (D8), this keeps them off a `strings` dump.
-fn bake_secret(out_name: &str, prefix: &str, plain: &str) {
-    use aes_gcm::aead::Aead;
-    use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
-    let mut key = [0u8; 32];
-    let mut nonce = [0u8; 12];
-    getrandom::getrandom(&mut key).expect("random key");
-    getrandom::getrandom(&mut nonce).expect("random nonce");
-    let ct = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key))
-        .encrypt(Nonce::from_slice(&nonce), plain.as_bytes())
-        .expect("encrypt build secret");
-    let bytes = |b: &[u8]| {
-        b.iter()
-            .map(|x| x.to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let out = Path::new(&env::var("OUT_DIR").expect("OUT_DIR unset")).join(out_name);
-    fs::write(
-        &out,
-        format!(
-            "pub const {p}_KEY: [u8; 32] = [{}];\n\
-             pub const {p}_NONCE: [u8; 12] = [{}];\n\
-             pub const {p}_CT: &[u8] = &[{}];\n",
-            bytes(&key),
-            bytes(&nonce),
-            bytes(&ct),
-            p = prefix
-        ),
-    )
-    .unwrap_or_else(|e| panic!("failed to write {}: {}", out_name, e));
-}
-
 /// Must stay identical to canary::token_for() and to tools/canary_check.py.
 fn token_for(seed: &str, sep: &str, version: &str) -> String {
     let mut hasher = Sha256::new();
@@ -119,29 +80,20 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(relay)");
     println!("cargo::rustc-check-cfg=cfg(exits)");
 
-    println!("cargo:rerun-if-changed=.group");
-    let group = if Path::new(".group").exists() {
-        let list = fs::read_to_string(".group").expect("read .group");
-        let cleaned = list
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .collect::<Vec<_>>()
-            .join("\n");
-        bake_secret("group_gen.rs", "GROUP", &cleaned);
-        !cleaned.is_empty()
-    } else {
-        bake_secret("group_gen.rs", "GROUP", "");
-        false
-    };
+    // Group Proxy is disabled in clean-build. Keep only empty generated
+    // constants so the legacy parser module remains source-compatible; never
+    // read a local .group file or embed a group credential in this binary.
+    let group_out = Path::new(&env::var("OUT_DIR").expect("OUT_DIR unset"))
+        .join("group_gen.rs");
+    fs::write(
+        &group_out,
+        "pub const GROUP_KEY: [u8; 32] = [0; 32];\n\
+         pub const GROUP_NONCE: [u8; 12] = [0; 12];\n\
+         pub const GROUP_CT: &[u8] = &[];\n",
+    )
+    .expect("failed to write empty group_gen.rs");
 
-    // Which private routes this build actually got. Printed because the failure
-    // mode is silent: a release built with one of the files missing works fine
-    // and is simply slower, which is exactly the kind of thing that ships.
-    println!(
-        "cargo:warning=private routes: relay={} exits={} group={}",
-        relay, exits, group
-    );
+    println!("cargo:warning=private routes: relay=false exits=false group=false");
 
     if env::var("CARGO_CFG_TARGET_OS").unwrap() == "windows" {
         let mut res = winres::WindowsResource::new();
