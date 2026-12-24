@@ -112,3 +112,10 @@ This is an initial static review of the public source tree and selected call pat
 ## Release gate
 
 Do not label any build “safe” or “audited” until runtime network behavior, filesystem/registry/task changes, installer behavior, dependency provenance, and update verification have all been tested and documented.
+
+
+## Windows CI validation follow-up
+
+- The shortcut test now reads the persisted working directory after saving and reopening the `.lnk`. The launcher script explicitly preserves that directory when retargeting and restoring the shortcut.
+- The manual update dialog has one GitHub Releases action; duplicate buttons that opened the same destination were removed.
+- These follow-up changes require a fresh Windows CI run; they are not considered validated until that run passes.
