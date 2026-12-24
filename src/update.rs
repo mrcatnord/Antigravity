@@ -27,7 +27,6 @@ const API_PATH: &str = "/repos/mrcatnord/Antigravity/releases/latest";
 const GITHUB_WEB_HOST: &str = "github.com";
 const GITHUB_LATEST_PATH: &str = "/mrcatnord/Antigravity/releases/latest";
 const NOVA_HOST: &str = "nova.gratis";
-const NOVA_MANIFEST_PATH: &str = "/download/releases.json";
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(4 * 60 * 60);
 const ERROR_BACKOFF: &[Duration] = &[
@@ -1105,12 +1104,14 @@ fn fetch_github_api(etag: Option<&str>) -> Result<SourceFetch, String> {
     })
 }
 
+#[cfg(test)]
 #[derive(Debug, Deserialize)]
 struct NovaReleasesManifest {
     #[serde(default)]
     products: Vec<NovaProduct>,
 }
 
+#[cfg(test)]
 #[derive(Debug, Deserialize)]
 struct NovaProduct {
     #[serde(default)]
@@ -1129,6 +1130,7 @@ struct NovaProduct {
     files: Vec<NovaFile>,
 }
 
+#[cfg(test)]
 #[derive(Debug, Deserialize)]
 struct NovaFile {
     #[serde(default)]
@@ -1141,6 +1143,7 @@ struct NovaFile {
     dl: String,
 }
 
+#[cfg(test)]
 fn parse_nova_manifest(bytes: &[u8]) -> Result<ReleaseInfo, String> {
     let manifest: NovaReleasesManifest =
         serde_json::from_slice(bytes).map_err(|e| format!("nova.gratis JSON error: {e}"))?;
@@ -1206,26 +1209,6 @@ fn parse_nova_manifest(bytes: &[u8]) -> Result<ReleaseInfo, String> {
         draft: false,
         prefer_mirror: false,
         assets,
-    })
-}
-
-fn fetch_nova_manifest(etag: Option<&str>) -> Result<SourceFetch, String> {
-    let url = format!("https://{NOVA_HOST}{NOVA_MANIFEST_PATH}");
-    let mut headers = vec![("Accept", "application/json")];
-    if let Some(tag) = etag {
-        headers.push(("If-None-Match", tag));
-    }
-    let resp = https_request("GET", &url, &headers, 2, MAX_BODY, IO_TIMEOUT)?;
-    if resp.status == 304 {
-        return Ok(SourceFetch::NotModified);
-    }
-    if resp.status != 200 {
-        return Err(format!("nova.gratis HTTP {}", resp.status));
-    }
-    let release = parse_nova_manifest(&resp.body)?;
-    Ok(SourceFetch::Updated {
-        release,
-        etag: resp.etag,
     })
 }
 
