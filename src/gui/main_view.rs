@@ -742,9 +742,6 @@ fn license(app: &mut App, ui: &mut egui::Ui) {
             .as_ref()
             .is_some_and(|s| s.paid_apps.iter().any(|row| row.active));
     let colors = theme::palette(ui);
-    let group = app.status.as_ref().map(|status| status.group_proxy.clone());
-    let saved = proxy_configured(app, Cap::GroupProxy);
-    let free_rejected = saved && matches!(group.as_ref(), Some(State::Partial(_)));
     let found_paid: Vec<crate::paid::PaidApp> = app
         .status
         .as_ref()
@@ -782,7 +779,7 @@ fn license(app: &mut App, ui: &mut egui::Ui) {
                                 |ui| {
                                     ui.set_min_width(left_w);
                                     ui.set_max_width(left_w);
-                                    free_license_block(app, ui, saved, group.as_ref());
+                                    free_license_block(ui);
                                 },
                             )
                             .response
@@ -818,26 +815,6 @@ fn license(app: &mut App, ui: &mut egui::Ui) {
                 );
             }
 
-            if !saved || free_rejected {
-                let free_status_checked =
-                    app.status.is_some() && app.main_view.saving_proxy != Some(Cap::GroupProxy);
-                let free_msg = match &app.main_view.proxy_saved {
-                    Some((Cap::GroupProxy, Err(error))) => Some((colors.bad, error.as_str())),
-                    _ if app.main_view.free_cmd_copied => Some((
-                        colors.ok,
-                        "Команда скопирована: вставьте и отправьте её в группе Telegram, затем нажмите кнопку в ответе бота — FREE активируется сам.",
-                    )),
-                    _ if free_status_checked && !app.main_view.free_manual_activate => Some((
-                        colors.muted,
-                        "Откроется группа Telegram — вставьте команду и нажмите кнопку бота.",
-                    )),
-                    _ => None,
-                };
-                if let Some((color, text)) = free_msg {
-                    ui.add_space(3.0);
-                    ui.add(egui::Label::new(egui::RichText::new(text).size(12.0).color(color)).wrap());
-                }
-            }
         });
     ui.add_space(4.0);
 }
@@ -886,12 +863,7 @@ fn maybe_auto_activate_free_from_text(app: &mut App, text: &str) -> bool {
     true
 }
 
-fn free_license_block(
-    _app: &mut App,
-    ui: &mut egui::Ui,
-    _saved: bool,
-    _state: Option<&State>,
-) {
+fn free_license_block(ui: &mut egui::Ui) {
     let colors = theme::palette(ui);
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
