@@ -4037,21 +4037,9 @@ mod panel_tests {
                 })
                 .unwrap_or_else(|| panic!("missing label {prefix}"))
         };
-        let free_status = find_text("Лицензия FREE: активна");
+        let free_status = find_text("Групповой прокси и активация через Telegram отключены");
         let paid_status = find_text("Лицензия PAID выдана");
-        let free_action = find_text("Отключить FREE");
-        assert!(
-            (free_status.pos.y - paid_status.pos.y).abs() <= 1.0,
-            "FREE y={}, PAID y={}",
-            free_status.pos.y,
-            paid_status.pos.y
-        );
-        assert_eq!(
-            free_status.galley.job.sections[0].format.font_id,
-            paid_status.galley.job.sections[0].format.font_id,
-        );
-        assert!(free_action.pos.y < free_status.pos.y);
-        assert!((free_action.pos.x - free_status.pos.x).abs() <= 10.0);
+        assert!(free_status.pos.y < paid_status.pos.y);
         out.drop_without_applying_deltas();
         let joined = texts.join("\n");
         assert!(
@@ -4064,7 +4052,7 @@ mod panel_tests {
         assert!(!joined.contains("Скопировать код PAID"), "{joined}");
         assert!(!joined.contains("Код FREE"), "{joined}");
         assert!(joined.contains("МСК"), "{joined}");
-        assert!(joined.contains("Отключить FREE"), "{joined}");
+        assert!(!joined.contains("Отключить FREE"), "{joined}");
 
         app.status.as_mut().unwrap().group_proxy = State::Off;
         let out_disabled = ctx.run_ui(
@@ -4088,7 +4076,7 @@ mod panel_tests {
                 _ => None,
             })
             .collect();
-        assert!(labels.contains(&"Включить FREE"), "{labels:?}");
+        assert!(!labels.contains(&"Включить FREE"), "{labels:?}");
         assert!(!labels.contains(&"Получить FREE"), "{labels:?}");
         out_disabled.drop_without_applying_deltas();
 
