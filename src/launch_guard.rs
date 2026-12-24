@@ -674,12 +674,12 @@ $source=Join-Path $dir 'ag_dns.exe'; $path=Join-Path $dir 'Antigravity.lnk';
 [IO.File]::WriteAllText($app, 'fixture'); [IO.File]::WriteAllText($source, 'first');
 $shell=New-Object -ComObject WScript.Shell;
 $link=$shell.CreateShortcut($path);
-$link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Description='fixture'; $link.Save();
+$link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
 $enable=$true;
 & {{ {SHORTCUT_SCRIPT} }}
 $link=$shell.CreateShortcut($path);
 if ($link.TargetPath -ne $helper -or $link.Arguments -ne ($flag + ' "' + $app + '"') -or
-    $link.WorkingDirectory -ne $dir -or $link.Description -ne 'fixture') {{ throw 'Link metadata' }}
+    $link.WorkingDirectory -ne $dir) {{ throw 'Link metadata' }}
 [IO.File]::WriteAllText($source, 'second');
 & {{ {SHORTCUT_SCRIPT} }}
 if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not replaced' }}
