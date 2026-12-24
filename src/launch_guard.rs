@@ -675,18 +675,19 @@ $source=Join-Path $dir 'ag_dns.exe'; $path=Join-Path $dir 'Antigravity.lnk';
 $shell=New-Object -ComObject WScript.Shell;
 $link=$shell.CreateShortcut($path);
 $link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
+$originalWorkingDirectory = $link.WorkingDirectory;
 $enable=$true;
 & {{ {SHORTCUT_SCRIPT} }}
 $link=$shell.CreateShortcut($path);
 if ($link.TargetPath -ne $helper -or $link.Arguments -ne ($flag + ' "' + $app + '"') -or
-    $link.WorkingDirectory.TrimEnd('\','/') -ne $dir.TrimEnd('\','/')) {{ throw 'Link metadata' }}
+    $link.WorkingDirectory -ne $originalWorkingDirectory) {{ throw 'Link metadata: working directory changed' }}
 [IO.File]::WriteAllText($source, 'second');
 & {{ {SHORTCUT_SCRIPT} }}
 if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not replaced' }}
 $enable=$false;
 & {{ {SHORTCUT_SCRIPT} }}
 $link=$shell.CreateShortcut($path);
-if ($link.TargetPath -ne $app -or $link.Arguments -or $link.WorkingDirectory.TrimEnd('\','/') -ne $dir.TrimEnd('\','/')) {{ throw 'Restore failed' }}
+if ($link.TargetPath -ne $app -or $link.Arguments -or $link.WorkingDirectory -ne $originalWorkingDirectory) {{ throw 'Restore failed: working directory changed' }}
 "#,
             dir.display().to_string().replace('\'', "''"),
         );
