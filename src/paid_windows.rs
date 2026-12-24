@@ -5097,7 +5097,8 @@ public static class Program {{
         let lf = format!("{BOOTSTRAP}{body}");
         assert_eq!(original_source(&lf).unwrap(), body);
 
-        let crlf_bootstrap = BOOTSTRAP.replace('\n', "\r\n");
+        let normalized_bootstrap = BOOTSTRAP.replace("\r\n", "\n");
+        let crlf_bootstrap = normalized_bootstrap.replace('\n', "\r\n");
         let crlf = format!("{crlf_bootstrap}{body}");
         assert_eq!(original_source(&crlf).unwrap(), body);
 
