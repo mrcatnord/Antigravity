@@ -425,41 +425,24 @@ pub struct DnsOutcome {
     pub via_relay: bool,
     pub pinned: Vec<String>,
     pub pin_error: Option<String>,
-    /// Names another tool was routing that this run claimed.
+    /// Conflicts with NRPT rules owned by other applications. These are reported, never modified.
     pub taken_over: Vec<String>,
     /// True when the probe budget ran out and the remaining names were given the
     /// full provider list instead of a measured one.
     pub probe_gave_up: bool,
 }
 
-/// Takes our namespaces away from any other tool's NRPT rule, and reports what
-/// it took.
-///
-/// Windows applies exactly one rule per name, and a foreign rule can win, which
-/// makes ours a no-op without any error anywhere. Measured on a machine that
-/// also ran "Nova DNS Unblock": `cloudcode-pa` went straight to the direct
-/// resolvers and never reached the relay, while `antigravity-unleash.goog` -
-/// which had no duplicate - did; dropping the two foreign rules made both
-/// resolve through the relay.
-///
-/// A foreign rule may cover several names at once, so only ours are stripped
-/// out of it; the rule is deleted outright only when nothing else is left. This
-/// is the one place the tool touches another product's configuration, and it is
-/// deliberately narrowed to the exact names it routes.
-fn take_over_conflicting_rules(namespaces: &[&str]) -> Vec<String> {
+/// Detects NRPT rules owned by other software that overlap our namespaces.
+/// This function is deliberately read-only: it never changes or deletes a
+/// rule that this application does not own.
+fn detect_conflicting_rules(namespaces: &[&str]) -> Vec<String> {
     let cmd = format!(
         "$ours=@({ours}); \
          foreach ($r in @(Get-DnsClientNrptRule -ErrorAction SilentlyContinue | \
              Where-Object {{ $_.Comment -ne '{tag}' }})) {{ \
-           $hit=@(); $rest=@(); \
            foreach ($n in $r.Namespace) {{ \
              $k=$n.Trim().TrimEnd('.').ToLower(); \
-             if ($ours -contains $k) {{ $hit += $n }} else {{ $rest += $n }} }}; \
-           if ($hit.Count -eq 0) {{ continue }}; \
-           foreach ($n in $hit) {{ '{{0}}|{{1}}' -f $n, $r.Comment }}; \
-           if ($rest.Count -eq 0) {{ \
-             Remove-DnsClientNrptRule -Name $r.Name -Force -ErrorAction SilentlyContinue }} \
-           else {{ Set-DnsClientNrptRule -Name $r.Name -Namespace $rest -ErrorAction SilentlyContinue }} }}",
+             if ($ours -contains $k) {{ '{{0}}|{{1}}' -f $n, $r.Comment }} }} }}",
         ours = ps_string_list(
             &namespaces
                 .iter()
@@ -603,7 +586,7 @@ pub fn setup_dns_nrpt() -> Result<DnsOutcome, String> {
 
     // Before ours go in: a leftover rule from another tool on the same name wins
     // silently and would make everything below pointless for that name.
-    let taken_over = take_over_conflicting_rules(&namespaces);
+    let taken_over = detect_conflicting_rules(&namespaces);
 
     // Each name gets its own rule with its own nameserver list, because which
     // providers substitute a name differs per name (some providers return
