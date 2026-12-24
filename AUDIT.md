@@ -104,6 +104,11 @@ This is an initial static review of the public source tree and selected call pat
 - Legacy `telemetry_disable_claude=true` values without the new explicit `user_choice` marker are reset during settings migration, because older builds could set them automatically. A new explicit user action is persisted with that marker. No Claude file, registry or telemetry queue should be changed solely due to installation detection.
 - Updated the unit test to assert the no-implicit-change behavior and preserve explicit opt-in.
 
+## Fail-closed DNS conflict detection
+
+- NRPT conflict detection now returns an error if PowerShell cannot run or exits unsuccessfully. DNS setup stops instead of assuming there are no foreign rules. This preserves the read-only ownership boundary under inspection failure.
+- The change is awaiting the next Windows CI run; it has not yet been compiled or tested by CI.
+
 ## Release gate
 
 Do not label any build “safe” or “audited” until runtime network behavior, filesystem/registry/task changes, installer behavior, dependency provenance, and update verification have all been tested and documented.
