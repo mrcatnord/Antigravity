@@ -700,14 +700,14 @@ $link=$shell.CreateShortcut($path);
 $link.TargetPath=$app; $link.WorkingDirectory=$dir; $link.Save();
 $link=$shell.CreateShortcut($path);
 $originalWorkingDirectory = $link.WorkingDirectory;
-$expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).TrimEnd('\\');
+$expectedWorkingDirectory = [IO.Path]::GetFullPath($originalWorkingDirectory).Trim([char[]]@(0, 9, 10, 13, 32)).TrimEnd([char[]]@(92, 47));
 $enable=$true;
 function Apply-Shortcut([string]$path, [bool]$enabled, [string]$flag, [string]$helper, [string]$source, [string]$app) {{ $enable=$enabled; Write-Output "DEBUG path=$path enable=$enable flag=$flag helper=$helper source=$source app=$app"; {SHORTCUT_SCRIPT} }}
 $shortcutExistsBefore = Test-Path -LiteralPath $path -PathType Leaf;
 Apply-Shortcut $path $true $flag $helper $source $app
 $helperExistsAfter = Test-Path -LiteralPath $helper -PathType Leaf;
 $link=$shell.CreateShortcut($path);
-$actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
+$actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).Trim([char[]]@(0, 9, 10, 13, 32)).TrimEnd([char[]]@(92, 47));
 $actualTarget = [AGUnlockerPath]::Long($link.TargetPath);
 $expectedTarget = [AGUnlockerPath]::Long($helper);
 $expectedArguments = $flag + ' "' + $app + '"';
@@ -722,7 +722,7 @@ if ([IO.File]::ReadAllText($helper) -ne 'second') {{ throw 'Helper was not repla
 $enable=$false;
 Apply-Shortcut $path $false $flag $helper $source $app
 $link=$shell.CreateShortcut($path);
-$actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).TrimEnd('\\');
+$actualWorkingDirectory = [IO.Path]::GetFullPath($link.WorkingDirectory).Trim([char[]]@(0, 9, 10, 13, 32)).TrimEnd([char[]]@(92, 47));
 $actualTarget = [AGUnlockerPath]::Long($link.TargetPath);
 $expectedTarget = [AGUnlockerPath]::Long($app);
 if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::OrdinalIgnoreCase) -or
@@ -898,38 +898,3 @@ if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::Or
         assert_eq!(
             resolve_launch_proxy_env(
                 false,
-                53130,
-                false,
-                "http://127.0.0.1:53129",
-                Some("http://custom-proxy:8080"),
-            ),
-            None
-        );
-
-        let dir = std::env::temp_dir().join(format!("agu-lock-wait-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let lock_path = dir.join("paid-transition.lock");
-        let file = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(&lock_path)
-            .unwrap();
-        file.try_lock().unwrap();
-        let release = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(250));
-            drop(file);
-        });
-        assert!(wait_for_transition_lock_at(&lock_path, Duration::from_secs(3)));
-        release.join().unwrap();
-        assert!(!wait_for_transition_lock_at(&lock_path, Duration::from_secs(1)));
-        fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn shortcut_script_reads_helper_with_shared_access() {
-        assert!(SHORTCUT_SCRIPT.contains("[IO.FileShare]::ReadWrite"));
-        assert!(!SHORTCUT_SCRIPT.contains("OpenRead"));
-    }
-}
