@@ -898,3 +898,38 @@ if (-not [string]::Equals($actualTarget, $expectedTarget, [StringComparison]::Or
         assert_eq!(
             resolve_launch_proxy_env(
                 false,
+                53130,
+                false,
+                "http://127.0.0.1:53129",
+                Some("http://custom-proxy:8080"),
+            ),
+            None
+        );
+
+        let dir = std::env::temp_dir().join(format!("agu-lock-wait-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let lock_path = dir.join("paid-transition.lock");
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&lock_path)
+            .unwrap();
+        file.try_lock().unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(250));
+            drop(file);
+        });
+        assert!(wait_for_transition_lock_at(&lock_path, Duration::from_secs(3)));
+        release.join().unwrap();
+        assert!(!wait_for_transition_lock_at(&lock_path, Duration::from_secs(1)));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn shortcut_script_reads_helper_with_shared_access() {
+        assert!(SHORTCUT_SCRIPT.contains("[IO.FileShare]::ReadWrite"));
+        assert!(!SHORTCUT_SCRIPT.contains("OpenRead"));
+    }
+}
